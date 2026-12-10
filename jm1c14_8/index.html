@@ -1,0 +1,1790 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>地球公转与四季变化 3D 模拟</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #050510;
+            font-family: 'Inter', sans-serif;
+            color: white;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+        #ui-container {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(10px);
+            border-top: 1px solid rgba(255,255,255,0.1);
+            padding: 20px;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-sizing: border-box;
+            transition: padding 0.3s ease;
+        }
+        #ui-container.collapsed {
+            padding-top: 8px;
+            padding-bottom: 8px;
+        }
+        #panel-content {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            max-height: 760px;
+            opacity: 1;
+            overflow: hidden;
+            transition: max-height 0.35s ease, opacity 0.25s ease;
+        }
+        #ui-container.collapsed #panel-content {
+            max-height: 0;
+            opacity: 0;
+            pointer-events: none;
+        }
+        #panel-toggle {
+            position: absolute;
+            top: -30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-bottom: none;
+            border-radius: 8px 8px 0 0;
+            padding: 5px 18px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            color: #bae6fd;
+            z-index: 11;
+            user-select: none;
+            white-space: nowrap;
+        }
+        #panel-toggle:hover {
+            color: #ffffff;
+        }
+        .controls-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 1000px;
+            margin-bottom: 30px;
+        }
+        .timeline-container {
+            position: relative;
+            width: 100%;
+            max-width: 1000px;
+            height: 40px;
+        }
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+            position: absolute;
+            top: 20px;
+            left: 0;
+            z-index: 2;
+            margin: 0;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.8);
+            border: 2px solid white;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+        }
+        .timeline-marker {
+            position: absolute;
+            top: -5px;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-size: 12px;
+            color: #94a3b8;
+            z-index: 1;
+        }
+        .timeline-marker .tick {
+            width: 2px;
+            height: 10px;
+            background-color: #94a3b8;
+            margin-top: 4px;
+        }
+        .timeline-marker.active {
+            color: #60a5fa;
+            font-weight: bold;
+        }
+        .timeline-marker.active .tick {
+            background-color: #60a5fa;
+            box-shadow: 0 0 5px #60a5fa;
+        }
+        
+        /* 3D Scene Labels Overlay */
+        #labels-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 5;
+        }
+        .scene-label {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid rgba(255,255,255,0.2);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #e2e8f0;
+            white-space: nowrap;
+            opacity: 0.8;
+            transition: opacity 0.2s;
+        }
+        .scene-label.highlight {
+            border-color: #3b82f6;
+            color: #fff;
+            opacity: 1;
+            font-weight: 600;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+        }
+        .btn {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+        .btn:hover { background: #1d4ed8; }
+        .date-display {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #f8fafc;
+            min-width: 150px;
+            text-align: right;
+        }
+
+/* ---- rotation (自转) view ---- */
+        .controls-row { flex-wrap: wrap; gap: 8px 10px; }
+        .btn-sm { padding: 6px 14px; font-size: 0.85rem; }
+        .btn.active { background: #0ea5e9; }
+        #spin-panel .spin-title { font-size: 0.8rem; color: #bae6fd; text-align: center; margin-bottom: 8px; }
+        #spin-panel .spin-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+        #spin-panel .spin-tip { font-size: 0.72rem; color: #94a3b8; text-align: center; margin-top: 8px; }
+        #spin-hud {
+            display: none; position: fixed; top: 46px; left: 50%; transform: translateX(-50%); z-index: 11;
+            text-align: center; pointer-events: none; width: max-content; max-width: 92vw;
+            background: rgba(15, 23, 42, 0.82); border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 10px; padding: 6px 16px; backdrop-filter: blur(8px);
+        }
+        #spin-hud-view { font-size: 0.8rem; color: #bae6fd; }
+        #spin-hud-answer { font-size: 0.95rem; font-weight: 700; color: #fbbf24; margin-top: 2px; }
+
+/* ================= 使用说明封面 (guide cover) ================= */
+#guide-cover {
+    --bg: #050510;
+    --bg2: #0b1224;
+    --card: rgba(15, 23, 42, 0.78);
+    --line: rgba(148, 163, 184, 0.18);
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --gold: #fbbf24;
+    --moon: #93c5fd;
+    --good: #34d399;
+    --warn: #f87171;
+}
+#guide-cover[data-theme="light"] {
+    --bg: #f1f5f9;
+    --bg2: #e2e8f0;
+    --card: rgba(255, 255, 255, 0.9);
+    --line: rgba(51, 65, 85, 0.18);
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #0284c7;
+    --gold: #b45309;
+    --moon: #2563eb;
+    --good: #047857;
+    --warn: #b91c1c;
+}
+#guide-cover, #guide-cover * { box-sizing: border-box; }
+#guide-cover {scroll-behavior: smooth;}
+#guide-cover {
+    margin: 0;
+    background: radial-gradient(ellipse at top, var(--bg2), var(--bg) 60%);
+    color: var(--text);
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Segoe UI", sans-serif;
+    line-height: 1.8;
+    
+}
+#guide-cover #g-progress {
+    position: fixed; top: 0; left: 0; height: 3px; width: 0;
+    background: linear-gradient(90deg, var(--accent), var(--gold));
+    z-index: 60;
+}
+#guide-cover .toolbar {
+    position: sticky; top: 0; z-index: 50;
+    background: var(--card);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+}
+#guide-cover .toolbar-inner {
+    max-width: 960px; margin: 0 auto; padding: 8px 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+#guide-cover .toolbar-title { font-size: calc(var(--u) * 0.85); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#guide-cover .tools { display: flex; gap: 6px; flex-shrink: 0; }
+#guide-cover .tbtn {
+    background: transparent; color: var(--text);
+    border: 1px solid var(--line); border-radius: 8px;
+    padding: 3px 10px; font-size: calc(var(--u) * 0.8); cursor: pointer;
+}
+#guide-cover .tbtn:hover, #guide-cover .tbtn.on { border-color: var(--accent); color: var(--accent); }
+#guide-cover .toc {
+    max-width: 960px; margin: 0 auto; padding: 0 14px 8px;
+    display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+}
+#guide-cover .toc::-webkit-scrollbar { display: none; }
+#guide-cover .toc a {
+    flex-shrink: 0; text-decoration: none; color: var(--muted);
+    font-size: calc(var(--u) * 0.8); padding: 3px 12px; border-radius: 999px;
+    border: 1px solid transparent;
+}
+#guide-cover .toc a.active { color: var(--accent); border-color: var(--accent); }
+#guide-cover .hero {
+    position: relative; text-align: center; overflow: hidden;
+    padding: 56px 18px 34px;
+}
+#guide-cover .hero h1 { margin: 0 0 8px; font-size: calc(var(--u) * 1.9); letter-spacing: 1px; }
+#guide-cover .hero h1 span { color: var(--gold); }
+#guide-cover .hero p { margin: 0 auto; max-width: 560px; color: var(--muted); }
+#guide-cover .cta {
+    display: inline-block; margin-top: 22px; padding: 10px 26px;
+    border-radius: 999px; text-decoration: none; font-weight: 600;
+    color: #05101f; background: linear-gradient(90deg, var(--accent), #7dd3fc);
+    box-shadow: 0 0 24px rgba(56, 189, 248, 0.35);
+}
+#guide-cover .cta:hover { filter: brightness(1.1); }
+#guide-cover .mini-sys { position: relative; width: 190px; height: 190px; margin: 0 auto 18px; }
+#guide-cover .mini-sun {
+    position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff8d0, #fbbf24 55%, #f97316);
+    box-shadow: 0 0 28px 10px rgba(251, 191, 36, 0.55);
+}
+#guide-cover .mini-orbit {
+    position: absolute; inset: 0; border: 1px dashed var(--line); border-radius: 50%;
+    animation: g-spin 14s linear infinite;
+}
+#guide-cover .mini-earth {
+    position: absolute; left: 50%; top: -8px; width: 16px; height: 16px; margin-left: -8px;
+    border-radius: 50%; background: radial-gradient(circle at 35% 35%, #7dd3fc, #1d4ed8);
+}
+#guide-cover .mini-moon-orbit {
+    position: absolute; left: 50%; top: -22px; width: 44px; height: 44px; margin-left: -22px;
+    border-radius: 50%; border: 1px solid rgba(147, 197, 253, 0.35);
+    animation: g-spin 2.4s linear infinite;
+}
+#guide-cover .mini-moon {
+    position: absolute; left: 50%; top: -3px; width: 6px; height: 6px; margin-left: -3px;
+    border-radius: 50%; background: #d1d5db;
+}
+@keyframes g-spin { to { transform: rotate(-360deg); } }
+#guide-cover .wm-line {
+    text-align: center; font-size: 0.55rem; letter-spacing: 1px;
+    color: rgba(56, 189, 248, 0.18); user-select: none; margin: 4px 0 0;
+}
+#guide-cover[data-theme="light"] .wm-line { color: rgba(2, 132, 199, 0.22); }
+#guide-cover main { max-width: 960px; margin: 0 auto; padding: 8px 14px 60px; }
+#guide-cover section {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 20px 20px 18px; margin: 18px 0;
+}
+#guide-cover h2 { margin: 0 0 10px; font-size: calc(var(--u) * 1.3); }
+#guide-cover h2 .no { color: var(--accent); margin-right: 8px; font-weight: 700; }
+#guide-cover h3 { margin: 18px 0 6px; font-size: calc(var(--u) * 1.02); color: var(--gold); }
+#guide-cover p { margin: 8px 0; }
+#guide-cover ul, #guide-cover ol { margin: 8px 0; padding-left: 1.3em; }
+#guide-cover li { margin: 4px 0; }
+#guide-cover .note, #guide-cover .tip, #guide-cover .warn {
+    border-left: 3px solid var(--accent); background: rgba(56, 189, 248, 0.08);
+    padding: 8px 12px; border-radius: 0 10px 10px 0; margin: 12px 0; font-size: calc(var(--u) * 0.93);
+}
+#guide-cover .tip { border-color: var(--good); background: rgba(52, 211, 153, 0.08); }
+#guide-cover .warn { border-color: var(--warn); background: rgba(248, 113, 113, 0.08); }
+#guide-cover .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 12px 0; }
+#guide-cover .cell { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+#guide-cover .cell b { color: var(--accent); }
+#guide-cover table { width: 100%; border-collapse: collapse; font-size: calc(var(--u) * 0.92); margin: 10px 0; }
+#guide-cover th, #guide-cover td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+#guide-cover th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+#guide-cover td:first-child { white-space: nowrap; color: var(--accent); font-weight: 600; }
+#guide-cover kbd {
+    border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px;
+    padding: 0 6px; font-size: 0.85em; background: rgba(148, 163, 184, 0.12);
+}
+#guide-cover .steps { list-style: none; counter-reset: s; padding: 0; }
+#guide-cover .steps li {
+    counter-increment: s; position: relative; padding: 4px 0 4px 40px; margin: 10px 0;
+}
+#guide-cover .steps li::before {
+    content: counter(s); position: absolute; left: 0; top: 4px;
+    width: 28px; height: 28px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--accent); color: #05101f; font-weight: 700; font-size: calc(var(--u) * 0.9);
+}
+#guide-cover svg { max-width: 100%; height: auto; }
+#guide-cover .diagrams { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 12px 0; }
+#guide-cover .diagram { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; text-align: center; }
+#guide-cover .diagram small { color: var(--muted); display: block; margin-top: 2px; }
+#guide-cover .calc { border: 1px solid var(--accent); border-radius: 14px; padding: 14px 16px; margin: 12px 0; }
+#guide-cover .calc input[type=range] { width: 100%; accent-color: var(--accent); }
+#guide-cover .calc-out { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
+#guide-cover .calc-out div { background: rgba(148, 163, 184, 0.1); border-radius: 10px; padding: 6px 10px; font-size: calc(var(--u) * 0.9); }
+#guide-cover .calc-out strong { display: block; color: var(--gold); font-size: calc(var(--u) * 1.05); }
+#guide-cover .presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+#guide-cover .dots { display: flex; gap: 6px; margin-top: 4px; }
+#guide-cover .dots i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--moon); display: block; }
+#guide-cover .dots i.on { background: var(--moon); }
+#guide-cover details { border: 1px solid var(--line); border-radius: 12px; margin: 8px 0; padding: 4px 14px; }
+#guide-cover summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
+#guide-cover details[open] summary { color: var(--accent); }
+#guide-cover details p { color: var(--muted); }
+#guide-cover .faq-tools { display: flex; gap: 8px; margin-bottom: 6px; }
+#guide-cover #g-toTop {
+    position: fixed; right: 14px; bottom: 18px; width: 40px; height: 40px;
+    border-radius: 50%; border: 1px solid var(--accent); background: var(--card);
+    color: var(--accent); font-size: calc(var(--u) * 1.1); cursor: pointer;
+    opacity: 0; pointer-events: none; transition: opacity 0.25s;
+}
+#guide-cover #g-toTop.show { opacity: 1; pointer-events: auto; }
+#guide-cover footer { text-align: center; color: var(--muted); font-size: calc(var(--u) * 0.8); padding: 10px 14px 40px; }
+@media (max-width: 560px) {
+#guide-cover .hero h1 { font-size: calc(var(--u) * 1.5); }
+#guide-cover section { padding: 16px 14px; }
+#guide-cover th, #guide-cover td { padding: 6px 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+#guide-cover .mini-orbit, #guide-cover .mini-moon-orbit { animation: none; }
+#guide-cover {scroll-behavior: smooth;}
+}
+
+/* ---- guide cover: container + overrides for the page's global styles (Tailwind preflight etc.) ---- */
+#guide-cover {
+    position: fixed; inset: 0; z-index: 1000;
+    overflow-y: auto; overflow-x: hidden;
+    overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    --u: 16px; font-size: var(--u);
+    transition: opacity 0.25s ease; text-align: left;
+}
+#guide-cover.closing { opacity: 0; pointer-events: none; }
+#guide-cover a { text-decoration: none; }
+#guide-cover ul { list-style: disc; }
+#guide-cover ol { list-style: decimal; }
+#guide-cover .steps { list-style: none; }
+#guide-cover h1, #guide-cover h2, #guide-cover h3 { font-weight: 700; }
+#guide-cover svg { display: block; margin: 0 auto; }
+#guide-cover button { font-family: inherit; }
+#guide-cover section { scroll-margin-top: calc(var(--u) * 7); }
+#guide-cover input[type=range] {
+    position: static; top: auto; height: auto; width: 100%;
+    -webkit-appearance: auto; appearance: auto; background: transparent;
+}
+#guide-cover button.cta {
+    border: 0; cursor: pointer; font-size: var(--u); font-weight: 600;
+}
+#guide-cover footer .cta { margin: 6px 0 14px; }
+
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+    
+    <div id="labels-container">
+        <!-- 3D labels will be injected here via JS -->
+    </div>
+
+    <div id="attribution-mark" style="position:fixed; top:6px; right:10px; z-index:10; font-size:0.55rem; color:rgba(56,189,248,0.18); pointer-events:none; user-select:none;">峇株吧辖华仁中学蔡逸众制作</div>
+
+    <div id="spin-hud"><div id="spin-hud-view"></div><div id="spin-hud-answer"></div></div>
+
+    <div id="ui-container">
+        <div id="panel-toggle">▼ 收起面板</div>
+        <div id="panel-content">
+        <div id="moon-info" style="width:100%; max-width:1000px; text-align:center; font-size:0.75rem; color:#bae6fd; opacity:0.9; margin-bottom:10px; letter-spacing:0.3px;">
+            🌙 月球逆时针公转地球 · 白道与黄道成 <strong>5°</strong> 夹角 · 每公转 <strong>3</strong> 圈（约91天）地球恰好进入下一季节 · 本季进度：第 <span id="moon-lap-count">1</span> / 3 圈
+            <span id="eclipse-status" style="display:inline-block; margin-left:8px; color:#fbbf24; font-weight:700;"></span>
+        </div>
+        <div id="spin-panel" style="display:none; width:100%; max-width:1000px; margin-bottom:12px;">
+            <div class="spin-title">🌍 自转视角 · 公转已暂停，地球自转一周（= 1 天）放慢到约 12 秒，速度用下方滑块调</div>
+            <div class="spin-row">
+                <button class="btn btn-sm spin-view-btn" data-view="north">⬆ 北极上空</button>
+                <button class="btn btn-sm spin-view-btn" data-view="south">⬇ 南极上空</button>
+                <button class="btn btn-sm spin-view-btn" data-view="equator">↔ 赤道侧视</button>
+                <button class="btn btn-sm" id="spin-hint-btn">💡 显示方向提示</button>
+            </div>
+            <div class="spin-tip">红色钉子在北半球、青色钉子在南半球。先自己观察转向，再核对：从不同位置看，方向一样吗？也可以直接拖动画面换角度。</div>
+        </div>
+        <div class="controls-row">
+            <button id="play-pause-btn" class="btn">暂停 (Pause)</button>
+            <button id="moon-toggle-btn" class="btn">隐藏月球 (Hide Moon)</button>
+            <button id="spin-mode-btn" class="btn">🌍 自转视角</button>
+            <div class="text-sm text-gray-400">滑动查看不同节气，拖动屏幕旋转视角</div>
+            <div id="date-display" class="date-display">第 0 天</div>
+        </div>
+
+        <div class="controls-row" id="speed-row" style="margin-bottom:14px; gap:10px;">
+            <span id="speed-label" class="text-sm text-gray-400" style="white-space:nowrap;">播放速度</span>
+            <input type="range" id="speed-slider" min="0.1" max="5" step="0.1" value="1" style="flex:1; width:auto; margin:0 12px; position:static; appearance:auto; -webkit-appearance:auto; height:auto; background:#374151;">
+            <span id="speed-value" class="text-sm text-gray-400" style="min-width:48px; text-align:right;">1.0x</span>
+        </div>
+        
+        <div class="timeline-container">
+            <!-- Markers injected via JS to ensure exact alignment -->
+            <div id="timeline-markers"></div>
+            <input type="range" id="time-slider" min="0" max="365" step="0.5" value="0">
+        </div>
+        </div>
+    </div>
+
+    <div id="guide-cover" data-theme="dark">
+<div id="g-progress"></div>
+
+<div class="toolbar">
+    <div class="toolbar-inner">
+        <div class="toolbar-title">地球公转 3D 模拟 · 使用说明</div>
+        <div class="tools">
+            <button class="tbtn" id="g-fsDown" title="缩小字号">A-</button>
+            <button class="tbtn" id="g-fsReset" title="默认字号">A</button>
+            <button class="tbtn" id="g-fsUp" title="放大字号">A+</button>
+            <button class="tbtn" id="g-themeBtn" title="切换深色/浅色">☀ 浅色</button>
+        </div>
+    </div>
+    <nav class="toc" id="g-toc">
+        <a href="#g-overview">概览</a>
+        <a href="#g-quickstart">快速上手</a>
+        <a href="#g-panel">控制面板</a>
+        <a href="#g-scene">画面图例</a>
+        <a href="#g-moon">月球与白道</a>
+        <a href="#g-eclipse">日食月食</a>
+        <a href="#g-spin">自转视角</a>
+        <a href="#g-calc">小工具</a>
+        <a href="#g-classroom">教学建议</a>
+        <a href="#g-faq">常见问题</a>
+    </nav>
+</div>
+
+<header class="hero">
+    <div class="mini-sys" aria-hidden="true">
+        <div class="mini-sun"></div>
+        <div class="mini-orbit">
+            <div class="mini-earth"></div>
+            <div class="mini-moon-orbit"><div class="mini-moon"></div></div>
+        </div>
+    </div>
+    <h1>地球公转与<span>四季变化</span> 3D 模拟</h1>
+    <p>从冬至出发，看太阳、地球与月球如何一起画出四季、白道倾角，以及罕见的日食与月食。</p>
+    <button class="cta" id="g-start" type="button">▶ 打开模拟</button>
+</header>
+<div class="wm-line">峇株吧辖华仁中学蔡逸众制作</div>
+
+<main>
+
+<section id="g-overview">
+    <h2><span class="no">01</span>概览</h2>
+    <p>这是一个可以用鼠标或手指操作的 3D 天文模拟。打开后，地球会从<b>冬至</b>（第 355 天）开始，沿椭圆轨道绕太阳逆时针公转，同时月球绕地球逆时针公转。</p>
+    <div class="grid">
+        <div class="cell"><b>四季成因</b><br>地轴倾斜 23.5°，地球在轨道不同位置时，太阳直射点不同，于是有了春夏秋冬。</div>
+        <div class="cell"><b>近日点与远日点</b><br>轨道是椭圆，时间轴上标出了近日点、远日点，可对比它们与季节的关系。</div>
+        <div class="cell"><b>月球与白道</b><br>月球轨道（白道）与地球轨道平面（黄道）有 5° 夹角，页面里同时画出了两个平面。</div>
+        <div class="cell"><b>日食与月食</b><br>三者近乎一线时，地球上会出现月影，或月球变暗。5° 倾角让它们很少发生。</div>
+    </div>
+    <div class="note">为了让现象看得清楚，页面里的<b>距离、天体大小、轨道偏心率</b>都经过夸大，并不是真实比例。详见本页末尾的「简化设定」。</div>
+</section>
+
+<section id="g-quickstart">
+    <h2><span class="no">02</span>快速上手</h2>
+    <ol class="steps">
+        <li><b>打开模拟。</b>点封面上的「▶ 打开模拟」，模拟会从冬至开始自动播放，不需要任何设置。</li>
+        <li><b>旋转与缩放。</b>按住画面拖动即可旋转视角；滚轮或双指捏合缩放。想看地轴倾斜，可以把视角压低，从侧面看；想看公转方向，就从正上方俯视。</li>
+        <li><b>跳到某个节气。</b>拖动底部的时间轴，或直接点时间轴上的节气标记，画面会立刻跳到那一天。</li>
+        <li><b>暂停与慢放。</b>想仔细看某个瞬间，先点「暂停」，或把「播放速度」调低。</li>
+        <li><b>腾出屏幕。</b>点面板上方的「▼ 收起面板」，整个控制区会收起；需要时再点「▲ 展开面板」。</li>
+    </ol>
+    <div class="tip">手机上建议横屏使用，并先收起面板，画面会大很多。</div>
+</section>
+
+<section id="g-panel">
+    <h2><span class="no">03</span>控制面板</h2>
+    <p>面板位于画面最下方，从上到下依次是：</p>
+    <table>
+        <thead><tr><th>控件</th><th>作用</th></tr></thead>
+        <tbody>
+            <tr><td>收起 / 展开面板</td><td>面板正上方的小标签。收起后只留一条细边，不挡住 3D 画面，也不影响播放状态。</td></tr>
+            <tr><td>月球信息条</td><td>显示公转方向、白道倾角，以及「本季进度：第 X / 3 圈」。发生日食或月食时，金色提示会出现在这一行。</td></tr>
+            <tr><td>暂停 / 播放</td><td>暂停时仍可旋转视角、拖动时间轴。</td></tr>
+            <tr><td>隐藏月球</td><td>一键隐藏月球、白道轨道环、黄道参考环和日食黑斑，让画面只剩日地系统；再点一次恢复。</td></tr>
+            <tr><td>🌍 自转视角</td><td>公转暂停，镜头飞到地球身边，让地球放慢自转；可从北极上空、南极上空、赤道侧视观察，验证「北逆南顺」。详见第 07 节。再点一次「↩ 返回公转视角」回到全景。</td></tr>
+            <tr><td>第 N 天</td><td>当前所处的日期（0–365）。</td></tr>
+            <tr><td>播放速度</td><td>0.1x–5x，默认 1.0x。月球周期固定为年长度的 1/12，所以任何速度下「3 圈 = 1 季」的关系都成立。</td></tr>
+            <tr><td>时间轴</td><td>拖动跳转日期。轴上标有近日点、春分、夏至、远日点、秋分、冬至。</td></tr>
+            <tr><td>📖 使用说明</td><td>模拟画面左上角的小按钮，随时回到本说明页；回到说明时模拟会暂停，再点「打开模拟」就接着播放。</td></tr>
+        </tbody>
+    </table>
+</section>
+
+<section id="g-scene">
+    <h2><span class="no">04</span>画面图例</h2>
+    <table>
+        <thead><tr><th>你看到的</th><th>它代表</th></tr></thead>
+        <tbody>
+            <tr><td>发光的球</td><td>太阳，位于椭圆轨道的一个焦点上，同时是场景的主光源。</td></tr>
+            <tr><td>蓝绿色的球</td><td>地球。球上穿过的细线是地轴，始终保持同一方向倾斜，这正是四季的关键。</td></tr>
+            <tr><td>大椭圆线</td><td>地球公转轨道。偏心率被夸大到 0.2（真实约 0.017），才能看出近日点与远日点的差别。</td></tr>
+            <tr><td>轨道上的标记点</td><td>近日点、春分、夏至、远日点、秋分、冬至，会随当前日期高亮。</td></tr>
+            <tr><td>灰白小球</td><td>月球，绕地球逆时针公转，始终以同一面朝向地球。</td></tr>
+            <tr><td>浅蓝色圆环</td><td>白道，即月球的轨道平面，相对黄道倾斜 5°。</td></tr>
+            <tr><td>白色半透明圆环</td><td>黄道参考环，即地球公转轨道所在的平面，用来和白道对比。</td></tr>
+            <tr><td>地球上的黑斑</td><td>日食时月球的影子，只在日食发生时出现。</td></tr>
+        </tbody>
+    </table>
+</section>
+
+<section id="g-moon">
+    <h2><span class="no">05</span>月球与白道</h2>
+    <h3>逆时针公转，三圈一季</h3>
+    <p>月球公转周期被设为 <b>365 ÷ 12 ≈ 30.4 天</b>，所以月球转 3 圈刚好是 91.25 天，也就是一年的四分之一，约等于相邻两个节气的间隔。面板上的「本季进度」就是在数这 3 圈。</p>
+    <div class="note">真实的月球恒星月约 27.3 天、朔望月约 29.5 天，页面采用整齐的 1/12 年是为了突出「一个季节约三个月」这个教学点。</div>
+    <h3>白道与黄道的 5° 夹角</h3>
+    <p>如果月球轨道和地球轨道在同一个平面，每个朔日都会发生日食，每个望日都会发生月食。实际上并不是，因为白道倾斜了约 5°，大多数时候月球要么在黄道上方，要么在下方，影子错过了目标。</p>
+    <div class="diagrams">
+        <div class="diagram">
+            <svg viewBox="0 0 260 120" role="img" aria-label="黄道与白道的侧视图">
+                <line x1="20" y1="60" x2="240" y2="60" stroke="currentColor" stroke-opacity="0.5" stroke-width="2"/>
+                <line x1="20" y1="82" x2="240" y2="38" stroke="#60a5fa" stroke-width="2"/>
+                <circle cx="130" cy="60" r="9" fill="#3b82f6"/>
+                <path d="M170 60 A40 40 0 0 0 169.2 54.2" fill="none" stroke="#fbbf24" stroke-width="1.5"/>
+                <text x="178" y="52" fill="#fbbf24" font-size="12">5°</text>
+                <text x="26" y="52" fill="currentColor" font-size="11" opacity="0.7">黄道</text>
+                <text x="26" y="104" fill="#60a5fa" font-size="11">白道</text>
+            </svg>
+            <small>侧视示意（角度已略放大）</small>
+        </div>
+        <div class="diagram">
+            <svg viewBox="0 0 260 120" role="img" aria-label="日食与月食的排列示意">
+                <circle cx="24" cy="30" r="12" fill="#fbbf24"/>
+                <circle cx="88" cy="30" r="4" fill="#9ca3af"/>
+                <circle cx="130" cy="30" r="8" fill="#3b82f6"/>
+                <line x1="40" y1="30" x2="220" y2="30" stroke="currentColor" stroke-opacity="0.3" stroke-dasharray="3 3"/>
+                <text x="150" y="34" fill="currentColor" font-size="11">日食：日—月—地</text>
+                <circle cx="24" cy="90" r="12" fill="#fbbf24"/>
+                <circle cx="110" cy="90" r="8" fill="#3b82f6"/>
+                <circle cx="170" cy="90" r="4" fill="#6b4a47"/>
+                <line x1="40" y1="90" x2="220" y2="90" stroke="currentColor" stroke-opacity="0.3" stroke-dasharray="3 3"/>
+                <text x="184" y="94" fill="currentColor" font-size="11">月食：日—地—月</text>
+            </svg>
+            <small>三者几乎一线时才会发生</small>
+        </div>
+    </div>
+</section>
+
+<section id="g-eclipse">
+    <h2><span class="no">06</span>日食与月食</h2>
+    <p>页面用真实的三维坐标判断：每一帧都计算「地球看太阳」与「地球看月球」两个方向的夹角。</p>
+    <ul>
+        <li>夹角接近 <b>0°</b>（月球挡在太阳前）→ <b>日食</b>：地球朝向太阳的一面出现黑斑，信息条显示「日食进行中」。</li>
+        <li>夹角接近 <b>180°</b>（月球在地球背后）→ <b>月食</b>：月球逐渐变成暗红褐色，信息条显示「月食进行中」。</li>
+        <li>偏差在 4° 以内才开始显现，越接近一线效果越明显，是渐入渐出的。</li>
+    </ul>
+    <h3>怎样才能看到？</h3>
+    <ol>
+        <li>把「播放速度」调到 <b>0.1x</b>，从冬至开始让它慢慢播放。</li>
+        <li>盯着信息条和地球、月球，看到金色提示后立刻点「暂停」。</li>
+        <li>再放大视角，从太阳方向看过去，就能清楚看见月影或变暗的月球。</li>
+    </ol>
+    <p>按默认参数，一年内大约会出现下面这些时刻（天数为估算值，每次只持续约半天）：</p>
+    <table>
+        <thead><tr><th>类型</th><th>大约发生在第几天</th></tr></thead>
+        <tbody>
+            <tr><td>日食</td><td>第 17、150、183、349 天附近</td></tr>
+            <tr><td>月食</td><td>第 1、167、200、333 天附近</td></tr>
+        </tbody>
+    </table>
+    <div class="warn">每次对齐的窗口很短，而时间轴的最小步长是 0.5 天，拖动时可能刚好「跳过去」。最稳的办法是 0.1x 慢速播放并盯住提示。</div>
+    <div class="note">黑斑的位置由月球方向决定，不会随地球自转移动；它表示「此刻月影落在地球朝向太阳的一面」。</div>
+</section>
+
+<section id="g-spin">
+    <h2><span class="no">07</span>自转视角与「北逆南顺」</h2>
+    <p>平时画面里地球每「一天」转两圈，转得太快，肉眼看不清方向。点控制面板里的「🌍 自转视角」，公转会暂停，镜头飞到地球身边，地球放慢到约 12 秒转一圈（拖「自转速度」滑块可调快慢）。</p>
+    <ol class="steps">
+        <li><b>先看北极上空。</b>进入自转视角后镜头默认停在北极上空，注意红色钉子和红色经线是往哪个方向绕的。先不要点提示，自己判断。</li>
+        <li><b>再看南极上空。</b>点「⬇ 南极上空」，镜头会绕到地球另一端。青色钉子往哪边转？和刚才一样吗？</li>
+        <li><b>核对答案。</b>点「💡 显示方向提示」，地球两端会出现金色箭头，顶部提示条给出结论：北极上空看是<b>逆时针</b>，南极上空看是<b>顺时针</b>，这就是「北逆南顺」。</li>
+        <li><b>换个角度。</b>点「↔ 赤道侧视」，或直接拖动画面自由旋转，提示条会按你此刻的位置实时判断；侧视时看到的是正对你的地表向右（或向左）移动，方向是自西向东。</li>
+    </ol>
+    <div class="note">地球真实自转方向只有一个：自西向东（沿北极上空看是逆时针）。「逆」和「顺」说的是观察者站在轴的哪一头。就像从钟面的正面和背面看同一根指针，转向正好相反。</div>
+    <h3>画面里的标记</h3>
+    <ul>
+        <li><b>红色钉子</b>在北半球（北纬 40°），<b>青色钉子</b>在南半球（南纬 40°），它们和那条红色经线一起随地球转动。</li>
+        <li><b>北极 N / 南极 S</b>：地轴两端的红点和青点，旁边有文字标签。</li>
+        <li>白色细圈是南北纬 40°，黄色细圈是赤道；它们不随地球转，用来衬托钉子的转动。</li>
+        <li>进入自转视角时，轨道线、节气标记和月球会暂时隐藏，返回后自动恢复。</li>
+    </ul>
+    <div class="tip">夜半球加了一点辅助光，方便你看清细节；亮暗交界线仍然是太阳光造成的。想看某个季节的昼夜分布，可以先在时间轴选好日期，再进入自转视角。</div>
+</section>
+
+<section id="g-calc">
+    <h2><span class="no">08</span>小工具：日期 ↔ 季节与月球圈数</h2>
+    <p>拖动滑块，查看某一天所处的季节，以及面板上「本季进度」会显示几。</p>
+    <div class="calc">
+        <div class="presets" id="g-presets">
+            <button class="tbtn" data-day="355">冬至 355</button>
+            <button class="tbtn" data-day="3">近日点 3</button>
+            <button class="tbtn" data-day="80">春分 80</button>
+            <button class="tbtn" data-day="172">夏至 172</button>
+            <button class="tbtn" data-day="185">远日点 185</button>
+            <button class="tbtn" data-day="266">秋分 266</button>
+        </div>
+        <input type="range" id="g-calcDay" min="0" max="365" step="1" value="355" aria-label="选择日期">
+        <div class="calc-out">
+            <div>日期<strong id="g-outDay">第 355 天</strong></div>
+            <div>北半球季节<strong id="g-outSeason">冬季</strong></div>
+            <div>下一个节点<strong id="g-outNext">—</strong></div>
+            <div>月球公转<strong id="g-outLap">—</strong><span class="dots" id="g-outDots"><i></i><i></i><i></i></span></div>
+        </div>
+    </div>
+    <div class="note">「本季进度」是从时间轴第 0 天开始每 3 圈循环一次，与春分、夏至等节气的具体日期并不完全对齐，所以它表示「大约一个季节」。</div>
+</section>
+
+<section id="g-classroom">
+    <h2><span class="no">09</span>教学建议</h2>
+    <h3>课堂小活动</h3>
+    <ol>
+        <li><b>四季预测。</b>先暂停在冬至，让学生猜：下一个节气地球会跑到哪里？再点播放验证。</li>
+        <li><b>近日点之谜。</b>近日点在 1 月初，北半球却是冬天，说明什么？（引出：季节主要由地轴倾斜决定，不是距离。）</li>
+        <li><b>数月球。</b>从春分开始数，月球转几圈到夏至？再用面板的「本季进度」核对。</li>
+        <li><b>找日月食。</b>分组慢放寻找日食与月食，比较谁最先找到，并讨论「为什么不是每月都有」。</li>
+        <li><b>隐藏月球。</b>先隐藏月球讲清四季，再显示月球引入白道与食。</li>
+        <li><b>北逆南顺。</b>先让学生在「北极上空」和「南极上空」各观察一次并写下转向，再点「显示方向提示」核对。</li>
+    </ol>
+    <h3>可以追问的问题</h3>
+    <ul>
+        <li>如果地轴不倾斜，地球上还有四季吗？</li>
+        <li>如果白道与黄道完全重合，日食月食会多还是少？</li>
+        <li>页面里为什么要把轨道偏心率夸大？它会误导什么？</li>
+    </ul>
+</section>
+
+<section id="g-faq">
+    <h2><span class="no">10</span>常见问题</h2>
+    <div class="faq-tools">
+        <button class="tbtn" id="g-faqOpen">全部展开</button>
+        <button class="tbtn" id="g-faqClose">全部收起</button>
+    </div>
+    <details><summary>画面是黑的，或者什么都不动？</summary><p>页面通过网络加载 three.js 库。请确认网络通畅（学校网络有时会拦截 CDN），刷新后再试。</p></details>
+    <details><summary>怎样把月球去掉？</summary><p>点「隐藏月球」。月球、白道环、黄道参考环和日食黑斑会一起隐藏。</p></details>
+    <details><summary>为什么我拖时间轴总是错过日食？</summary><p>日食、月食的对齐窗口只有约半天，而时间轴步长为 0.5 天。请改用 0.1x 慢速播放，看到提示再暂停。</p></details>
+    <details><summary>「本季进度」为什么不是正好在节气时换圈？</summary><p>它从第 0 天开始，每 30.4 天算一圈、每 3 圈循环一次；而节气日期（80、172、266、355）并不是均匀的 91.25 天，所以只是近似对应。</p></details>
+    <details><summary>地球自转为什么转得那么快？</summary><p>公转视角里为了让人看得见「自转」，地球每「一天」转了两整圈，只是视觉效果，并不是真实的转速比例。想看清转向，请用「🌍 自转视角」，那里放慢到约 12 秒一圈，方向和速度都可以细看。</p></details>
+    <details><summary>手机上控制面板挡住了画面？</summary><p>点面板上方的「▼ 收起面板」即可，需要时再展开。</p></details>
+    <details><summary>怎样回到这份说明？</summary><p>模拟画面左上角有「📖 使用说明」按钮，点一下即可回到本页；模拟会暂停在原来的位置。</p></details>
+    <details><summary>真实的天文数据是怎样的？</summary><p>见下面「简化设定」。</p></details>
+    <h3>简化设定一览</h3>
+    <table>
+        <thead><tr><th>项目</th><th>页面里</th><th>真实情况</th></tr></thead>
+        <tbody>
+            <tr><td>轨道偏心率</td><td>0.2</td><td>约 0.017</td></tr>
+            <tr><td>月球周期</td><td>30.4 天</td><td>恒星月约 27.3 天</td></tr>
+            <tr><td>白道倾角</td><td>5°</td><td>约 5.1°</td></tr>
+            <tr><td>地月距离与大小</td><td>明显放大</td><td>远得多，小得多</td></tr>
+            <tr><td>自转速度</td><td>每天 2 圈</td><td>每天 1 圈</td></tr>
+            <tr><td>月球轨道</td><td>正圆，白道不进动</td><td>略椭圆，交点会缓慢移动</td></tr>
+        </tbody>
+    </table>
+</section>
+
+</main>
+
+<footer><button class="cta" id="g-start2" type="button">▶ 打开模拟</button><p>地球公转与四季变化 3D 模拟 · 使用说明</p></footer>
+<button id="g-toTop" title="回到顶部" aria-label="回到顶部">↑</button>
+    </div>
+
+    <button id="guide-open-btn" type="button" style="display:none; position:fixed; top:8px; left:10px; z-index:12; background:rgba(15,23,42,0.85); color:#bae6fd; border:1px solid rgba(255,255,255,0.18); border-radius:8px; padding:4px 12px; font-size:0.8rem; cursor:pointer; backdrop-filter:blur(10px);">📖 使用说明</button>
+
+    <script>
+        // Constants & Orbital Parameters
+        const DAYS_IN_YEAR = 365;
+        const ORBIT_A = 25; // Semi-major axis
+        const ORBIT_E = 0.2; // Exaggerated eccentricity for visibility
+        // Calculated semi-latus rectum: p = a*(1-e^2)
+        const ORBIT_P = ORBIT_A * (1 - Math.pow(ORBIT_E, 2)); 
+        const PERIHELION_DAY = 3; // Jan 3
+
+        // ---- Moon (月球) orbital parameters ----
+        const MOON_ORBIT_RADIUS = 4.2;
+        // 白道 (Moon's orbital plane) tilts about 5° relative to 黄道 (the ecliptic,
+        // i.e. the plane of Earth's own orbit around the Sun / the scene's XZ plane).
+        const MOON_ORBIT_INCLINATION = 5 * Math.PI / 180;
+        // 3 lunar orbits ≈ one season's length (365/4 ≈ 91.25 days), so we set the
+        // Moon's period to exactly 1/12 of a year: 3 × (365/12) = 365/4.
+        const MOON_PERIOD_DAYS = DAYS_IN_YEAR / 12;
+        // How close (in degrees) Sun-Earth-Moon must be to a straight line before we
+        // start showing an eclipse effect. Because the Moon's orbit is tilted 5° from
+        // the ecliptic, true alignment is rare — exactly like real eclipses!
+        const ECLIPSE_ANGLE_THRESHOLD_DEG = 4;
+        
+        // Key Dates (Day of year approx)
+        const KEY_DAYS = [
+            { day: 3, name: "近日点", desc: "Perihelion" },
+            { day: 80, name: "春分", desc: "Vernal Equinox" },
+            { day: 172, name: "夏至", desc: "Summer Solstice" },
+            { day: 185, name: "远日点", desc: "Aphelion" },
+            { day: 266, name: "秋分", desc: "Autumnal Equinox" },
+            { day: 355, name: "冬至", desc: "Winter Solstice" }
+        ];
+
+        //峇株吧辖华仁中学蔡逸众制作
+
+        // State variables
+        let currentDay = 355; // Start at Winter Solstice
+        let isPlaying = true;
+        const BASE_ANIMATION_SPEED = 0.2; // days advanced per frame at 1.0x speed
+        let speedMultiplier = 1.0;
+        let animationSpeed = BASE_ANIMATION_SPEED * speedMultiplier;
+        // Rotation (自转) view state
+        let viewMode = 'orbit';   // 'orbit' | 'spin'
+        let spinAngle = 0;        // Earth's own spin angle while in the spin view (radians)
+
+        // Scene Setup
+        const scene = new THREE.Scene();
+        
+        // Add subtle background stars
+        const starsGeometry = new THREE.BufferGeometry();
+        const starsMaterial = new THREE.PointsMaterial({color: 0xffffff, size: 0.1, transparent: true, opacity: 0.6});
+        const starsVertices = [];
+        for(let i=0; i<2000; i++) {
+            const x = THREE.MathUtils.randFloatSpread(400);
+            const y = THREE.MathUtils.randFloatSpread(400);
+            const z = THREE.MathUtils.randFloatSpread(400);
+            starsVertices.push(x, y, z);
+        }
+        starsGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starsVertices, 3));
+        const starField = new THREE.Points(starsGeometry, starsMaterial);
+        scene.add(starField);
+
+        //峇株吧辖蔡逸众制作
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 30, 45);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+
+        // Lights
+        const ambientLight = new THREE.AmbientLight(0x222233, 1.5); // Very dim blue-ish ambient for the dark side
+        scene.add(ambientLight);
+
+        // The Sun acts as the main PointLight
+        const sunLight = new THREE.PointLight(0xfff2cc, 3.2, 400, 1.5);
+        scene.add(sunLight);
+        // A soft warm rim light to enhance the "shining" feel
+        const sunRimLight = new THREE.PointLight(0xffaa33, 1.2, 200);
+        scene.add(sunRimLight);
+
+        //华仁中学蔡逸众制作
+
+        // Objects
+        // 1. The Sun (bright glowing core)
+        const sunGeometry = new THREE.SphereGeometry(3, 48, 48);
+        const sunMaterial = new THREE.MeshBasicMaterial({ color: 0xfff4b0 });
+        const sun = new THREE.Mesh(sunGeometry, sunMaterial);
+        scene.add(sun);
+
+        // Sun Glow/Halo (inner solid halo, kept for depth)
+        const sunGlowGeom = new THREE.SphereGeometry(3.4, 32, 32);
+        const sunGlowMat = new THREE.MeshBasicMaterial({ color: 0xffcc55, transparent: true, opacity: 0.35 });
+        const sunGlow = new THREE.Mesh(sunGlowGeom, sunGlowMat);
+        scene.add(sunGlow);
+
+        //Made by ecchua79
+        // Radial-gradient glow sprite: gives the Sun a real "point light" bloom look
+        // that always faces the camera, without needing a full post-processing bloom pass.
+        function createSunGlowTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            const gradient = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+            gradient.addColorStop(0.0, 'rgba(255,255,235,1)');
+            gradient.addColorStop(0.15, 'rgba(255,240,180,0.9)');
+            gradient.addColorStop(0.4, 'rgba(255,190,90,0.35)');
+            gradient.addColorStop(0.7, 'rgba(255,140,40,0.12)');
+            gradient.addColorStop(1.0, 'rgba(255,120,0,0)');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 256, 256);
+            return new THREE.CanvasTexture(canvas);
+        }
+        const sunGlowSpriteMat = new THREE.SpriteMaterial({
+            map: createSunGlowTexture(),
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+        const sunGlowSprite = new THREE.Sprite(sunGlowSpriteMat);
+        sunGlowSprite.scale.set(18, 18, 1);
+        scene.add(sunGlowSprite);
+
+        // A second, tighter bright flare for a sharp "twinkle" at the very center
+        const sunFlareMat = new THREE.SpriteMaterial({
+            map: createSunGlowTexture(),
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            opacity: 0.9
+        });
+        const sunFlare = new THREE.Sprite(sunFlareMat);
+        sunFlare.scale.set(7, 7, 1);
+        scene.add(sunFlare);
+
+        //峇株吧辖华仁中学蔡逸众制作
+        // Procedural Texture for Earth to give it a "Basic Color Scheme" without external assets
+        function createEarthTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024; canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            
+            // Ocean background
+            ctx.fillStyle = '#1e3a8a'; 
+            ctx.fillRect(0, 0, 1024, 512);
+            
+            // Random green landmasses
+            ctx.fillStyle = '#166534';
+            for(let i=0; i<40; i++) {
+                ctx.beginPath();
+                const x = Math.random() * 1024;
+                const y = Math.random() * 512;
+                const r = 20 + Math.random() * 60;
+                // Add some irregularity
+                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        // 2. The Earth Group (Handles tilt and orbit position)
+        const earthGroup = new THREE.Group();
+        scene.add(earthGroup);
+
+        // Axial Tilt: 23.5 degrees. 
+        // We tilt around Z axis. Negative angle tilts North Pole (local +Y) towards positive X.
+        // At Winter Solstice, Earth is on positive X axis, so North Pole points away from Sun (Origin). This is accurate.
+        const EARTH_TILT = -23.5 * Math.PI / 180;
+        earthGroup.rotation.z = EARTH_TILT;
+
+        //峇株吧辖蔡逸众制作
+        // Earth Mesh (Handles daily rotation)
+        const earthRadius = 1.2;
+        const earthGeometry = new THREE.SphereGeometry(earthRadius, 32, 32);
+        const earthMaterial = new THREE.MeshStandardMaterial({ 
+            map: createEarthTexture(),
+            roughness: 0.7,
+            metalness: 0.1
+        });
+        const earth = new THREE.Mesh(earthGeometry, earthMaterial);
+        earthGroup.add(earth);
+
+        // Visual Axis Line
+        const axisMaterial = new THREE.LineBasicMaterial({ color: 0xff0000, linewidth: 2 });
+        const axisGeometry = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(0, -earthRadius * 1.8, 0),
+            new THREE.Vector3(0, earthRadius * 1.8, 0)
+        ]);
+        const axisLine = new THREE.Line(axisGeometry, axisMaterial);
+        earthGroup.add(axisLine);
+
+        // ================== Moon (月球) ==================
+        // The Moon's pivot is NOT parented under earthGroup, because earthGroup carries
+        // Earth's axial tilt rotation (for the seasons demo) — the Moon's orbital plane
+        // is independent of that and should only be tilted relative to the ecliptic.
+        const moonOrbitCenter = new THREE.Group();
+        scene.add(moonOrbitCenter);
+        moonOrbitCenter.rotation.x = MOON_ORBIT_INCLINATION; // 白道相对黄道倾斜 5°
+
+        // Moon Mesh
+        const moonRadius = 0.33;
+        const moonGeometry = new THREE.SphereGeometry(moonRadius, 24, 24);
+        const moonMaterial = new THREE.MeshStandardMaterial({ color: 0xcfcfcf, roughness: 0.95, metalness: 0.0 });
+        const moon = new THREE.Mesh(moonGeometry, moonMaterial);
+        moonOrbitCenter.add(moon);
+
+        // 白道 (Moon's orbit path) — tilted with its parent group
+        const moonOrbitPoints = [];
+        const moonOrbitSegments = 96;
+        for (let i = 0; i <= moonOrbitSegments; i++) {
+            const a = (i / moonOrbitSegments) * Math.PI * 2;
+            moonOrbitPoints.push(new THREE.Vector3(MOON_ORBIT_RADIUS * Math.cos(a), 0, -MOON_ORBIT_RADIUS * Math.sin(a)));
+        }
+        const moonOrbitGeom = new THREE.BufferGeometry().setFromPoints(moonOrbitPoints);
+        const moonOrbitMat = new THREE.LineBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.6 });
+        const moonOrbitRing = new THREE.Line(moonOrbitGeom, moonOrbitMat);
+        moonOrbitCenter.add(moonOrbitRing);
+
+        // 黄道参考圈 (flat, NOT tilted) — lets students visually compare against 白道
+        const eclipticRefGroup = new THREE.Group();
+        scene.add(eclipticRefGroup);
+        const eclipticRefGeom = new THREE.BufferGeometry().setFromPoints(moonOrbitPoints);
+        const eclipticRefMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22 });
+        const eclipticRefRing = new THREE.Line(eclipticRefGeom, eclipticRefMat);
+        eclipticRefGroup.add(eclipticRefRing);
+
+        // ---- Eclipse visuals ----
+        // Solar eclipse: a small dark patch on Earth's sunlit face, shown when the
+        // Moon lines up almost exactly between the Sun and the Earth.
+        const solarShadowGeom = new THREE.CircleGeometry(earthRadius * 0.32, 32);
+        const solarShadowMat = new THREE.MeshBasicMaterial({ color: 0x050505, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+        const solarShadowMesh = new THREE.Mesh(solarShadowGeom, solarShadowMat);
+        scene.add(solarShadowMesh);
+
+        // Lunar eclipse: the Moon itself darkens (dims toward a dusky "blood moon" tone)
+        // when Earth lines up almost exactly between the Sun and the Moon.
+        const moonColorNormal = new THREE.Color(0xcfcfcf);
+        const moonColorEclipse = new THREE.Color(0x5a3a38);
+
+        //华仁中学蔡逸众制作
+        // 3. Orbit Path
+        const orbitPoints = [];
+        const orbitSegments = 128;
+        // Function to calculate exact coordinate based on day (0-365)
+        function getOrbitPosition(day) {
+            // Map day to angle. Ensure Winter Solstice (Day 355) maps exactly to Angle 0 (Positive X axis)
+            const angle = ((day + 10) / DAYS_IN_YEAR) * Math.PI * 2;
+            const perihelionAngle = ((PERIHELION_DAY + 10) / DAYS_IN_YEAR) * Math.PI * 2;
+            
+            // Polar equation of ellipse relative to focus (Sun)
+            const r = ORBIT_P / (1 + ORBIT_E * Math.cos(angle - perihelionAngle));
+            
+            // XZ plane coordinates (Negative Z for counter-clockwise West-to-East rotation)
+            const x = r * Math.cos(angle);
+            const z = -r * Math.sin(angle);
+            return new THREE.Vector3(x, 0, z);
+        }
+
+        for (let i = 0; i <= orbitSegments; i++) {
+            const day = (i / orbitSegments) * DAYS_IN_YEAR;
+            orbitPoints.push(getOrbitPosition(day));
+        }
+        const orbitGeometry = new THREE.BufferGeometry().setFromPoints(orbitPoints);
+        const orbitLineMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.2 });
+        const orbitPath = new THREE.Line(orbitGeometry, orbitLineMat);
+        scene.add(orbitPath);
+
+        //Made by ecchua79
+        // 4. Markers for Solstices, Equinoxes, Apsides
+        const markerGroups = [];
+        const labelsContainer = document.getElementById('labels-container');
+        
+        KEY_DAYS.forEach(kd => {
+            const pos = getOrbitPosition(kd.day);
+            
+            // 3D Sphere Marker
+            const mGeom = new THREE.SphereGeometry(0.3, 16, 16);
+            const mMat = new THREE.MeshBasicMaterial({ color: 0x3b82f6 });
+            const mMesh = new THREE.Mesh(mGeom, mMat);
+            mMesh.position.copy(pos);
+            scene.add(mMesh);
+            
+            // 2D CSS Label
+            const labelEl = document.createElement('div');
+            labelEl.className = 'scene-label';
+            labelEl.innerHTML = `${kd.name}`;
+            labelsContainer.appendChild(labelEl);
+            
+            markerGroups.push({ day: kd.day, mesh: mMesh, label: labelEl, data: kd });
+        });
+
+        // Setup Timeline UI Markers
+        const timelineMarkersContainer = document.getElementById('timeline-markers');
+        KEY_DAYS.forEach(kd => {
+            const percentage = (kd.day / DAYS_IN_YEAR) * 100;
+            const tMarker = document.createElement('div');
+            tMarker.className = 'timeline-marker';
+            tMarker.style.left = `${percentage}%`;
+            tMarker.innerHTML = `<span>${kd.name}</span><div class="tick"></div>`;
+            tMarker.id = `ui-marker-${kd.day}`;
+            timelineMarkersContainer.appendChild(tMarker);
+        });
+
+        //峇株吧辖华仁中学蔡逸众制作
+        // UI Interaction
+        const slider = document.getElementById('time-slider');
+        const playBtn = document.getElementById('play-pause-btn');
+        const dateDisplay = document.getElementById('date-display');
+
+        slider.addEventListener('input', (e) => {
+            currentDay = parseFloat(e.target.value);
+            updateSceneForCurrentDay();
+        });
+
+        playBtn.addEventListener('click', () => {
+            isPlaying = !isPlaying;
+            playBtn.innerText = isPlaying ? "暂停 (Pause)" : "播放 (Play)";
+        });
+
+        // Collapsible control panel: the tab above the panel toggles it open/closed
+        const uiContainer = document.getElementById('ui-container');
+        const panelToggleBtn = document.getElementById('panel-toggle');
+        let panelCollapsed = false;
+        panelToggleBtn.addEventListener('click', () => {
+            panelCollapsed = !panelCollapsed;
+            uiContainer.classList.toggle('collapsed', panelCollapsed);
+            panelToggleBtn.innerText = panelCollapsed ? '▲ 展开面板' : '▼ 收起面板';
+        });
+
+        // Toggle Moon + its orbit ring (and the ecliptic reference ring) on/off
+        const moonToggleBtn = document.getElementById('moon-toggle-btn');
+        const moonInfoBar = document.getElementById('moon-info');
+        let moonVisible = true;
+        moonToggleBtn.addEventListener('click', () => {
+            moonVisible = !moonVisible;
+            moonOrbitCenter.visible = moonVisible;
+            eclipticRefGroup.visible = moonVisible;
+            solarShadowMesh.visible = moonVisible;
+            moonToggleBtn.innerText = moonVisible ? "隐藏月球 (Hide Moon)" : "显示月球 (Show Moon)";
+            if (moonInfoBar) moonInfoBar.style.opacity = moonVisible ? '0.9' : '0.25';
+        });
+
+        // Overall speed control: scales how fast Earth (and, in lockstep, the Moon)
+        // advance through time — the Moon's period is always exactly 1/12 year,
+        // so its 3-orbits-per-season relationship holds at any speed.
+        const speedSlider = document.getElementById('speed-slider');
+        const speedValueLabel = document.getElementById('speed-value');
+        speedSlider.addEventListener('input', (e) => {
+            speedMultiplier = parseFloat(e.target.value);
+            animationSpeed = BASE_ANIMATION_SPEED * speedMultiplier;
+            speedValueLabel.innerText = `${speedMultiplier.toFixed(1)}x`;
+        });
+
+        //峇株吧辖蔡逸众制作
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        function updateSceneForCurrentDay() {
+            // Update Earth Position
+            const pos = getOrbitPosition(currentDay);
+            earthGroup.position.copy(pos);
+            
+            // Earth Rotation (Spinning West to East / counter-clockwise)
+            // We continuously spin it based on time to show rotation
+            // Actual earth spins 365 times, we just rotate it proportionally for visual effect
+            // In the spin view the Earth is turned by spinAngle instead (see stepSpinMode)
+            earth.rotation.y = (viewMode === 'spin') ? spinAngle : (currentDay * Math.PI * 4); // 2 full rotations per day in simulation for visibility
+
+            // ---- Moon: follow Earth's position, orbit counter-clockwise within its
+            // ---- 5°-tilted plane, and stay tidally locked (same face towards Earth) ----
+            moonOrbitCenter.position.copy(pos);
+            eclipticRefGroup.position.copy(pos);
+            const moonAngle = (currentDay / MOON_PERIOD_DAYS) * Math.PI * 2; // CCW, same convention as Earth's own revolution
+            moon.position.set(
+                MOON_ORBIT_RADIUS * Math.cos(moonAngle),
+                0,
+                -MOON_ORBIT_RADIUS * Math.sin(moonAngle)
+            );
+            moon.rotation.y = moonAngle; // tidal locking approximation
+
+            // ---- Eclipse detection ----
+            // Use real 3D positions (Sun fixed at origin) so alignment naturally only
+            // happens near the Moon's orbital nodes, since its orbit is tilted 5°.
+            const moonWorldPos = new THREE.Vector3();
+            moon.getWorldPosition(moonWorldPos);
+            const sunWorldPos = new THREE.Vector3(0, 0, 0);
+            const earthToSun = sunWorldPos.clone().sub(pos).normalize();
+            const earthToMoon = moonWorldPos.clone().sub(pos).normalize();
+            const alignAngleDeg = THREE.MathUtils.radToDeg(earthToSun.angleTo(earthToMoon));
+
+            // Solar eclipse: Moon nearly directly in front of the Sun as seen from Earth (angle ≈ 0°)
+            const solarEclipseFactor = THREE.MathUtils.clamp(1 - alignAngleDeg / ECLIPSE_ANGLE_THRESHOLD_DEG, 0, 1);
+            // Lunar eclipse: Moon nearly directly opposite the Sun as seen from Earth (angle ≈ 180°)
+            const lunarEclipseFactor = THREE.MathUtils.clamp(1 - (180 - alignAngleDeg) / ECLIPSE_ANGLE_THRESHOLD_DEG, 0, 1);
+
+            // Small dark patch on Earth's sunlit face (only visible during a solar eclipse)
+            solarShadowMat.opacity = solarEclipseFactor * 0.85;
+            if (solarEclipseFactor > 0.001) {
+                solarShadowMesh.position.copy(pos).addScaledVector(earthToSun, earthRadius * 1.01);
+                solarShadowMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), earthToSun);
+            }
+
+            // Moon dims toward a dusky tone during a lunar eclipse
+            moon.material.color.copy(moonColorNormal).lerp(moonColorEclipse, lunarEclipseFactor);
+
+            const eclipseStatusEl = document.getElementById('eclipse-status');
+            if (eclipseStatusEl) {
+                if (solarEclipseFactor > 0.3) {
+                    eclipseStatusEl.innerText = '☀️🌑 日食进行中（月影投在地球上）！';
+                } else if (lunarEclipseFactor > 0.3) {
+                    eclipseStatusEl.innerText = '🌕🌑 月食进行中（地影遮住月球）！';
+                } else {
+                    eclipseStatusEl.innerText = '';
+                }
+            }
+
+            // 3 orbits ≈ 1 season (91.25 days), so laps cycle 1→2→3 then the season turns over
+            const lapsCompleted = Math.floor(currentDay / MOON_PERIOD_DAYS);
+            const lapInSeason = (lapsCompleted % 3) + 1;
+            const moonLapEl = document.getElementById('moon-lap-count');
+            if (moonLapEl) moonLapEl.innerText = lapInSeason;
+
+            // Update UI
+            slider.value = currentDay;
+            dateDisplay.innerText = `第 ${Math.floor(currentDay)} 天`;
+
+            // Highlight active labels if close to a key date
+            let closestDist = 999;
+            let closestMarkerDay = null;
+
+            markerGroups.forEach(mg => {
+                // Shortest distance accounting for year wrap-around
+                let dist = Math.abs(currentDay - mg.day);
+                if (dist > DAYS_IN_YEAR / 2) dist = DAYS_IN_YEAR - dist;
+                
+                if (dist < 10) { // Within 10 days highlight
+                    mg.label.classList.add('highlight');
+                    document.getElementById(`ui-marker-${mg.day}`).classList.add('active');
+                } else {
+                    mg.label.classList.remove('highlight');
+                    document.getElementById(`ui-marker-${mg.day}`).classList.remove('active');
+                }
+            });
+        }
+
+        //华仁中学蔡逸众制作
+        // Project 3D positions to 2D CSS
+        function updateLabels() {
+            markerGroups.forEach(mg => {
+                const vector = mg.mesh.position.clone();
+                // Offset label slightly above the marker
+                vector.y += 1.5;
+                vector.project(camera);
+
+                // Convert to CSS coordinates
+                const x = (vector.x * .5 + .5) * window.innerWidth;
+                const y = (vector.y * -.5 + .5) * window.innerHeight;
+
+                // Hide if behind camera
+                if(vector.z > 1) {
+                    mg.label.style.display = 'none';
+                } else {
+                    mg.label.style.display = 'block';
+                    mg.label.style.left = `${x}px`;
+                    mg.label.style.top = `${y}px`;
+                }
+            });
+        }
+
+        // ================== Rotation view (自转视角) ==================
+        // Freezes the orbit, flies the camera to the Earth and spins it at a watchable
+        // speed so students can look from above the North and South poles and check
+        // "北逆南顺": counter-clockwise seen from the north, clockwise seen from the south.
+        // The turning direction is real geometry (positive rotation about the north axis),
+        // and the on-screen answer is computed from where the camera actually is.
+        const SPIN_PERIOD_SEC = 12;      // seconds per rotation at 1.0x speed
+        const SPIN_VIEW_DISTANCE = 6.5;
+        const spinExtras = new THREE.Group();       // static helpers in the Earth's tilted frame
+        const spinEarthExtras = new THREE.Group();  // helpers that turn together with the Earth
+        const spinArrows = new THREE.Group();       // direction arrows, shown on demand
+        spinExtras.visible = false;
+        spinEarthExtras.visible = false;
+        spinArrows.visible = false;
+        earthGroup.add(spinExtras);
+        earthGroup.add(spinArrows);
+        earth.add(spinEarthExtras);
+
+        function makePin(latDeg, lonDeg, color) {
+            const lat = THREE.MathUtils.degToRad(latDeg);
+            const lon = THREE.MathUtils.degToRad(lonDeg);
+            const normal = new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon));
+            const mat = new THREE.MeshBasicMaterial({ color: color });
+            const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.24, 8), mat);
+            stick.position.y = 0.12;
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 16), mat);
+            head.position.y = 0.26;
+            const pin = new THREE.Group();
+            pin.add(stick);
+            pin.add(head);
+            pin.position.copy(normal).multiplyScalar(earthRadius);
+            pin.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
+            return pin;
+        }
+
+        function makeRing(lat, color, opacity) {
+            const pts = [];
+            const rr = earthRadius * 1.004;
+            for (let i = 0; i < 96; i++) {
+                const a = (i / 96) * Math.PI * 2;
+                pts.push(new THREE.Vector3(rr * Math.cos(lat) * Math.cos(a), rr * Math.sin(lat), -rr * Math.cos(lat) * Math.sin(a)));
+            }
+            const mat = new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: opacity });
+            return new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), mat);
+        }
+
+        function makeLabelSprite(text, color) {
+            const c = document.createElement('canvas');
+            c.width = 256; c.height = 96;
+            const g = c.getContext('2d');
+            g.font = 'bold 54px sans-serif';
+            g.textAlign = 'center';
+            g.textBaseline = 'middle';
+            g.lineWidth = 8;
+            g.strokeStyle = 'rgba(0,0,0,0.75)';
+            g.strokeText(text, 128, 48);
+            g.fillStyle = color;
+            g.fillText(text, 128, 48);
+            const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+            s.scale.set(1.9, 0.71, 1);
+            return s;
+        }
+
+        function makeSpinArrow(y, color) {
+            const R = 0.95;
+            const a0 = 0.2 * Math.PI;
+            const a1 = 1.7 * Math.PI;
+            const pts = [];
+            for (let i = 0; i <= 48; i++) {
+                const a = a0 + (a1 - a0) * i / 48;
+                pts.push(new THREE.Vector3(R * Math.cos(a), y, -R * Math.sin(a)));  // same sense as earth.rotation.y > 0
+            }
+            const mat = new THREE.MeshBasicMaterial({ color: color });
+            const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, 0.028, 8, false), mat);
+            const cone = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.3, 16), mat);
+            cone.position.set(R * Math.cos(a1), y, -R * Math.sin(a1));
+            cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-Math.sin(a1), 0, -Math.cos(a1)));
+            const g = new THREE.Group();
+            g.add(tube);
+            g.add(cone);
+            return g;
+        }
+
+        // Things that turn with the Earth: a red meridian line and one pin per hemisphere
+        (function buildSpinHelpers() {
+            const meridian = [];
+            const rr = earthRadius * 1.004;
+            for (let i = 0; i <= 64; i++) {
+                const lat = -Math.PI / 2 + (i / 64) * Math.PI;
+                meridian.push(new THREE.Vector3(rr * Math.cos(lat), rr * Math.sin(lat), 0));
+            }
+            spinEarthExtras.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(meridian), new THREE.LineBasicMaterial({ color: 0xff5555 })));
+            spinEarthExtras.add(makePin(40, 0, 0xff3b3b));      // northern hemisphere: red
+            spinEarthExtras.add(makePin(-40, 180, 0x22d3ee));   // southern hemisphere: cyan
+
+            // Static helpers: latitude rings, pole dots and pole labels (axis frame, not spinning)
+            spinExtras.add(makeRing(THREE.MathUtils.degToRad(40), 0xffffff, 0.35));
+            spinExtras.add(makeRing(THREE.MathUtils.degToRad(-40), 0xffffff, 0.35));
+            spinExtras.add(makeRing(0, 0xfbbf24, 0.5));
+            const tipN = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 16), new THREE.MeshBasicMaterial({ color: 0xff3b3b }));
+            tipN.position.set(0, earthRadius * 1.8, 0);
+            const tipS = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 16), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+            tipS.position.set(0, -earthRadius * 1.8, 0);
+            spinExtras.add(tipN);
+            spinExtras.add(tipS);
+            const labN = makeLabelSprite('北极 N', '#ff7b7b');
+            labN.position.set(1.1, earthRadius * 1.75, 0);
+            const labS = makeLabelSprite('南极 S', '#67e8f9');
+            labS.position.set(1.1, -earthRadius * 1.75, 0);
+            spinExtras.add(labN);
+            spinExtras.add(labS);
+
+            // Direction arrows: both turn the same physical way about the north axis
+            spinArrows.add(makeSpinArrow(earthRadius * 1.3, 0xfbbf24));
+            spinArrows.add(makeSpinArrow(-earthRadius * 1.3, 0xfbbf24));
+        })();
+
+        // A faint light that follows the camera, so the night side is still readable up close
+        const spinFillLight = new THREE.DirectionalLight(0xbfd4ff, 0.6);
+        spinFillLight.visible = false;
+        scene.add(spinFillLight);
+        scene.add(spinFillLight.target);
+
+        const spinModeBtn = document.getElementById('spin-mode-btn');
+        const spinPanel = document.getElementById('spin-panel');
+        const spinHintBtn = document.getElementById('spin-hint-btn');
+        const speedLabelEl = document.getElementById('speed-label');
+        const spinHud = document.getElementById('spin-hud');
+        const spinHudView = document.getElementById('spin-hud-view');
+        const spinHudAnswer = document.getElementById('spin-hud-answer');
+        const spinViewBtns = Array.prototype.slice.call(document.querySelectorAll('.spin-view-btn'));
+        let spinHints = false;
+        let spinSaved = null;
+        let lastSpinTime = 0;
+        let camTween = null;
+
+        function getNorthAxis() {
+            return new THREE.Vector3(0, 1, 0).applyQuaternion(earthGroup.quaternion);
+        }
+
+        // Smooth camera flight: the direction is slerped around the target so the camera
+        // never cuts through the Earth when flying from the north pole to the south pole.
+        function startCamTween(toFn, durMs, onDone) {
+            const tgt = controls.target.clone();
+            const off = camera.position.clone().sub(tgt);
+            camTween = {
+                t0: performance.now(), dur: durMs || 1000, toFn: toFn, onDone: onDone || null,
+                fromTgt: tgt, fromDir: off.clone().normalize(), fromDist: off.length()
+            };
+            controls.enabled = false;
+        }
+
+        function stepCameraTween() {
+            if (!camTween) return;
+            const k = Math.min(1, (performance.now() - camTween.t0) / camTween.dur);
+            const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+            const to = camTween.toFn();   // { tgt, dir, dist }, re-read every frame so it tracks the Earth
+            const full = new THREE.Quaternion().setFromUnitVectors(camTween.fromDir, to.dir);
+            const part = new THREE.Quaternion().slerp(full, e);
+            const dir = camTween.fromDir.clone().applyQuaternion(part);
+            const dist = camTween.fromDist + (to.dist - camTween.fromDist) * e;
+            const tgt = camTween.fromTgt.clone().lerp(to.tgt, e);
+            controls.target.copy(tgt);
+            camera.position.copy(tgt).addScaledVector(dir, dist);
+            if (k >= 1) {
+                const done = camTween.onDone;
+                camTween = null;
+                controls.enabled = true;
+                if (done) done();
+            }
+        }
+
+        function spinViewFn(name) {
+            return function () {
+                let dir;
+                if (name === 'north') dir = getNorthAxis();
+                else if (name === 'south') dir = getNorthAxis().negate();
+                else dir = new THREE.Vector3(0, 0, 1);   // equatorial side view
+                return { tgt: earthGroup.position.clone(), dir: dir, dist: name === 'equator' ? 7.5 : SPIN_VIEW_DISTANCE };
+            };
+        }
+
+        function setSpinView(name) {
+            spinViewBtns.forEach(b => b.classList.toggle('active', b.dataset.view === name));
+            startCamTween(spinViewFn(name), 1100);
+        }
+
+        function setSpinHints(on) {
+            spinHints = on;
+            spinArrows.visible = on;
+            spinHintBtn.textContent = on ? '🙈 隐藏方向提示' : '💡 显示方向提示';
+            spinHintBtn.classList.toggle('active', on);
+        }
+
+        // The control panel covers the lower part of the screen, so while in the spin view the
+        // picture is shifted up to keep the Earth centred in the part that is still visible.
+        let spinShift = 0;
+        function stepViewShift() {
+            const goal = viewMode === 'spin' ? uiContainer.offsetHeight / 2 : 0;
+            spinShift += (goal - spinShift) * 0.12;
+            if (goal === 0 && spinShift < 0.5) {
+                spinShift = 0;
+                if (camera.view && camera.view.enabled) camera.clearViewOffset();
+                return;
+            }
+            camera.setViewOffset(window.innerWidth, window.innerHeight, 0, spinShift, window.innerWidth, window.innerHeight);
+        }
+
+        // Which way does the Earth appear to turn from where the camera is?
+        // Looking down the north axis (camera on the +axis side) the turn is counter-clockwise.
+        function updateSpinHud() {
+            const n = getNorthAxis();
+            const toCam = camera.position.clone().sub(earthGroup.position).normalize();
+            const d = n.dot(toCam);
+            let view;
+            if (d > 0.93) view = '北极上空';
+            else if (d < -0.93) view = '南极上空';
+            else if (Math.abs(d) < 0.2) view = '赤道侧视';
+            else view = d > 0 ? '偏北上方斜视' : '偏南下方斜视';
+            spinHudView.textContent = '当前视角：' + view;
+            if (!spinHints) {
+                spinHudAnswer.textContent = '先观察地球往哪个方向转，再点「显示方向提示」核对';
+                return;
+            }
+            let ans;
+            if (Math.abs(d) >= 0.2) {
+                ans = d > 0 ? '地球自转：逆时针 ↺' : '地球自转：顺时针 ↻';
+                if (d > 0.93) ans += '（北逆）';
+                else if (d < -0.93) ans += '（南顺）';
+            } else {
+                const fwd = new THREE.Vector3();
+                camera.getWorldDirection(fwd);
+                const right = fwd.clone().cross(camera.up).normalize();
+                const v = n.clone().cross(toCam);   // velocity of the surface point facing the camera
+                ans = v.dot(right) > 0 ? '正对你的地表向右移动（自西向东）' : '正对你的地表向左移动（自西向东）';
+            }
+            spinHudAnswer.textContent = ans;
+        }
+
+        function stepSpinMode() {
+            const now = performance.now();
+            const dt = Math.min(0.1, (now - lastSpinTime) / 1000);
+            lastSpinTime = now;
+            if (isPlaying) {
+                spinAngle = (spinAngle + (Math.PI * 2 / SPIN_PERIOD_SEC) * speedMultiplier * dt) % (Math.PI * 2);
+                earth.rotation.y = spinAngle;
+            }
+            // keep the camera glued to the Earth even if the date slider moves it
+            const delta = earthGroup.position.clone().sub(controls.target);
+            if (!camTween && delta.lengthSq() > 1e-8) {
+                camera.position.add(delta);
+                controls.target.add(delta);
+            }
+            spinFillLight.position.copy(camera.position);
+            spinFillLight.target.position.copy(earthGroup.position);
+            updateSpinHud();
+        }
+
+        function enterSpinMode() {
+            viewMode = 'spin';
+            spinSaved = {
+                pos: camera.position.clone(), tgt: controls.target.clone(), playing: isPlaying,
+                minD: controls.minDistance, maxD: controls.maxDistance
+            };
+            // calm the scene: the orbit line, season markers and the Moon are not needed here
+            orbitPath.visible = false;
+            markerGroups.forEach(mg => { mg.mesh.visible = false; });
+            labelsContainer.style.display = 'none';
+            moonOrbitCenter.visible = false;
+            eclipticRefGroup.visible = false;
+            solarShadowMesh.visible = false;
+            moonToggleBtn.style.display = 'none';
+            moonInfoBar.style.display = 'none';
+            spinPanel.style.display = 'block';
+            spinHud.style.display = 'block';
+            spinExtras.visible = true;
+            spinEarthExtras.visible = true;
+            spinFillLight.visible = true;
+            setSpinHints(false);
+            spinAngle = earth.rotation.y % (Math.PI * 2);
+            lastSpinTime = performance.now();
+            isPlaying = true;
+            playBtn.innerText = '暂停 (Pause)';
+            speedLabelEl.textContent = '自转速度';
+            spinModeBtn.textContent = '↩ 返回公转视角';
+            spinViewBtns.forEach(b => b.classList.toggle('active', b.dataset.view === 'north'));
+            startCamTween(spinViewFn('north'), 1400, function () {
+                controls.minDistance = 3.2;    // set after the flight, or the clamp would cut it short
+                controls.maxDistance = 18;
+            });
+        }
+
+        function exitSpinMode() {
+            viewMode = 'orbit';
+            const saved = spinSaved;
+            controls.minDistance = saved.minD;
+            controls.maxDistance = saved.maxD;
+            orbitPath.visible = true;
+            markerGroups.forEach(mg => { mg.mesh.visible = true; });
+            labelsContainer.style.display = '';
+            moonOrbitCenter.visible = moonVisible;
+            eclipticRefGroup.visible = moonVisible;
+            solarShadowMesh.visible = moonVisible;
+            moonToggleBtn.style.display = '';
+            moonInfoBar.style.display = '';
+            spinPanel.style.display = 'none';
+            spinHud.style.display = 'none';
+            spinExtras.visible = false;
+            spinEarthExtras.visible = false;
+            spinArrows.visible = false;
+            spinFillLight.visible = false;
+            isPlaying = saved.playing;
+            playBtn.innerText = isPlaying ? '暂停 (Pause)' : '播放 (Play)';
+            speedLabelEl.textContent = '播放速度';
+            spinModeBtn.textContent = '🌍 自转视角';
+            startCamTween(function () {
+                const off = saved.pos.clone().sub(saved.tgt);
+                return { tgt: saved.tgt.clone(), dir: off.clone().normalize(), dist: off.length() };
+            }, 1200);
+            updateSceneForCurrentDay();
+        }
+
+        spinModeBtn.addEventListener('click', () => {
+            if (viewMode === 'spin') exitSpinMode(); else enterSpinMode();
+        });
+        spinHintBtn.addEventListener('click', () => setSpinHints(!spinHints));
+        spinViewBtns.forEach(b => b.addEventListener('click', () => setSpinView(b.dataset.view)));
+
+        // Animation Loop
+        function animate() {
+            requestAnimationFrame(animate);
+            if (window.__simSleep === true) { return; } // simulation rests while the guide cover is showing
+
+            if (viewMode === 'spin') {
+                stepSpinMode();
+            } else if (isPlaying) {
+                currentDay += animationSpeed;
+                if (currentDay >= DAYS_IN_YEAR) currentDay -= DAYS_IN_YEAR;
+                updateSceneForCurrentDay();
+            }
+
+            // Gentle pulsing glow so the Sun feels like it's actively shining
+            const t = performance.now() * 0.0015;
+            const pulse = 1 + Math.sin(t) * 0.05;
+            sunGlowSprite.scale.set(18 * pulse, 18 * pulse, 1);
+            sunFlare.scale.set(7 * (1 + Math.sin(t * 1.7) * 0.08), 7 * (1 + Math.sin(t * 1.7) * 0.08), 1);
+
+            stepCameraTween();
+            stepViewShift();
+            controls.update();
+            updateLabels();
+            renderer.render(scene, camera);
+        }
+
+        //Made by ecchua79
+        // Init scene and start loop
+        updateSceneForCurrentDay();
+        animate();
+
+    </script>
+    <script>
+    (function () {
+    'use strict';
+
+    // ---- guide cover: the simulation sleeps until the reader opens it ----
+    window.__simSleep = true;
+    var cover = document.getElementById('guide-cover');
+    var openBtn = document.getElementById('guide-open-btn');
+    function $(sel) { return cover.querySelector(sel); }
+    function $$(sel) { return Array.prototype.slice.call(cover.querySelectorAll(sel)); }
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+    // ---- safe storage (private mode / blocked storage must not break the page) ----
+    function safeGet(key, fallback) {
+        try {
+            var v = window.localStorage.getItem(key);
+            return v === null ? fallback : v;
+        } catch (e) {
+            return fallback;
+        }
+    }
+    function safeSet(key, value) {
+        try {
+            window.localStorage.setItem(key, value);
+        } catch (e) {
+            // ignore
+        }
+    }
+
+    // ---- theme toggle (dark / light), applies to the cover only ----
+    var themeBtn = $('#g-themeBtn');
+    function applyTheme(name) {
+        cover.setAttribute('data-theme', name);
+        themeBtn.textContent = name === 'dark' ? '☀ 浅色' : '☾ 深色';
+        safeSet('guide-theme', name);
+    }
+    themeBtn.addEventListener('click', function () {
+        applyTheme(cover.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    });
+    applyTheme(safeGet('guide-theme', 'dark') === 'light' ? 'light' : 'dark');
+
+    // ---- font size switch (A- / A / A+), scales the cover only via --u ----
+    var fsLevels = [85, 100, 115, 130];
+    var fsIndex = 1;
+    function applyFont(i) {
+        fsIndex = clamp(i, 0, fsLevels.length - 1);
+        cover.style.setProperty('--u', (16 * fsLevels[fsIndex] / 100) + 'px');
+        safeSet('guide-font', String(fsIndex));
+        $('#g-fsDown').classList.toggle('on', fsIndex < 1);
+        $('#g-fsUp').classList.toggle('on', fsIndex > 1);
+        $('#g-fsReset').classList.toggle('on', fsIndex === 1);
+    }
+    $('#g-fsDown').addEventListener('click', function () { applyFont(fsIndex - 1); });
+    $('#g-fsUp').addEventListener('click', function () { applyFont(fsIndex + 1); });
+    $('#g-fsReset').addEventListener('click', function () { applyFont(1); });
+    var savedFont = parseInt(safeGet('guide-font', '1'), 10);
+    applyFont(isNaN(savedFont) ? 1 : savedFont);
+
+    // ---- reading progress bar + back-to-top button (the cover itself is the scroller) ----
+    var progress = $('#g-progress');
+    var toTop = $('#g-toTop');
+    var ticking = false;
+    function onScroll() {
+        var max = cover.scrollHeight - cover.clientHeight;
+        var pct = max > 0 ? (cover.scrollTop / max) * 100 : 0;
+        progress.style.width = pct.toFixed(1) + '%';
+        toTop.classList.toggle('show', cover.scrollTop > 480);
+        ticking = false;
+    }
+    cover.addEventListener('scroll', function () {
+        if (!ticking) {
+            ticking = true;
+            window.requestAnimationFrame(onScroll);
+        }
+    }, { passive: true });
+    toTop.addEventListener('click', function () {
+        cover.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    // ---- table-of-contents scroll spy ----
+    var tocLinks = $$('#g-toc a');
+    var sections = tocLinks.map(function (a) {
+        return document.getElementById(a.getAttribute('href').slice(1));
+    });
+    function setActive(id) {
+        tocLinks.forEach(function (a) {
+            var on = a.getAttribute('href') === '#' + id;
+            a.classList.toggle('active', on);
+            if (on) {
+                // keep the active chip visible in the horizontally scrolling bar
+                var bar = a.parentNode;
+                bar.scrollLeft = a.offsetLeft - bar.clientWidth / 2 + a.clientWidth / 2;
+            }
+        });
+    }
+    function spy() {
+        var top0 = cover.getBoundingClientRect().top;
+        var current = sections[0].id;
+        sections.forEach(function (s) {
+            if (s.getBoundingClientRect().top - top0 - 130 <= 0) { current = s.id; }
+        });
+        setActive(current);
+    }
+    cover.addEventListener('scroll', spy, { passive: true });
+    window.addEventListener('resize', spy);
+    tocLinks.forEach(function (a) {
+        a.addEventListener('click', function (e) {
+            var target = document.getElementById(a.getAttribute('href').slice(1));
+            if (!target) { return; }
+            e.preventDefault();
+            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+    });
+
+    // ---- FAQ expand / collapse all ----
+    function setAllFaq(open) {
+        $$('#g-faq details').forEach(function (d) {
+            if (open) { d.setAttribute('open', ''); } else { d.removeAttribute('open'); }
+        });
+    }
+    $('#g-faqOpen').addEventListener('click', function () { setAllFaq(true); });
+    $('#g-faqClose').addEventListener('click', function () { setAllFaq(false); });
+
+    // ---- calculator: mirrors the simulation's own rules ----
+    var DAYS_IN_YEAR = 365;
+    var MOON_PERIOD = DAYS_IN_YEAR / 12;   // 30.4167 days, so 3 laps = 91.25 days
+    var KEY_DAYS = [
+        { day: 3,   name: '近日点' },
+        { day: 80,  name: '春分' },
+        { day: 172, name: '夏至' },
+        { day: 185, name: '远日点' },
+        { day: 266, name: '秋分' },
+        { day: 355, name: '冬至' }
+    ];
+    function seasonOf(day) {
+        if (day >= 80 && day < 172) { return '春季（春分 → 夏至）'; }
+        if (day >= 172 && day < 266) { return '夏季（夏至 → 秋分）'; }
+        if (day >= 266 && day < 355) { return '秋季（秋分 → 冬至）'; }
+        return '冬季（冬至 → 春分）';
+    }
+    function nextKey(day) {
+        var i;
+        for (i = 0; i < KEY_DAYS.length; i++) {
+            if (KEY_DAYS[i].day > day) {
+                return { name: KEY_DAYS[i].name, gap: KEY_DAYS[i].day - day };
+            }
+        }
+        return { name: KEY_DAYS[0].name, gap: KEY_DAYS[0].day + DAYS_IN_YEAR - day };
+    }
+    function lapInfo(day) {
+        var done = Math.floor(day / MOON_PERIOD);
+        return { total: Math.min(12, done + 1), inSeason: (done % 3) + 1 };
+    }
+    var calcDay = $('#g-calcDay');
+    var outDay = $('#g-outDay');
+    var outSeason = $('#g-outSeason');
+    var outNext = $('#g-outNext');
+    var outLap = $('#g-outLap');
+    var dots = $$('#g-outDots i');
+    function updateCalc() {
+        var day = parseInt(calcDay.value, 10);
+        var nk = nextKey(day);
+        var lap = lapInfo(day);
+        outDay.textContent = '第 ' + day + ' 天';
+        outSeason.textContent = seasonOf(day);
+        outNext.textContent = nk.name + '（' + nk.gap + ' 天后）';
+        outLap.textContent = '第 ' + lap.total + ' / 12 圈 · 本季第 ' + lap.inSeason + ' / 3 圈';
+        dots.forEach(function (d, i) { d.classList.toggle('on', i < lap.inSeason); });
+    }
+    calcDay.addEventListener('input', updateCalc);
+    $$('#g-presets button').forEach(function (b) {
+        b.addEventListener('click', function () {
+            calcDay.value = b.getAttribute('data-day');
+            updateCalc();
+        });
+    });
+    updateCalc();
+
+    // ---- open the simulation / come back to the guide ----
+    function openSim() {
+        cover.classList.add('closing');
+        window.__simSleep = false;
+        openBtn.style.display = 'block';
+        window.dispatchEvent(new Event('resize'));
+        window.setTimeout(function () {
+            if (cover.classList.contains('closing')) { cover.style.display = 'none'; }
+        }, 280);
+    }
+    function openGuide() {
+        window.__simSleep = true;
+        cover.style.display = 'block';
+        cover.classList.remove('closing');
+        cover.scrollTop = 0;
+        openBtn.style.display = 'none';
+        onScroll();
+        spy();
+    }
+    $('#g-start').addEventListener('click', openSim);
+    $('#g-start2').addEventListener('click', openSim);
+    openBtn.addEventListener('click', openGuide);
+
+    onScroll();
+    spy();
+    })();
+    </script>
+</body>
+              </html>
