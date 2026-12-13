@@ -1,0 +1,1946 @@
+<!DOCTYPE html>
+<!--
+  ═══════════════════════════════════════════════
+  宇宙尺度探索 - 从地月系到总星系
+  制作：蔡逸众 (ecchua79) ｜ 华仁中学 (Chinese High School)
+  本教学课件仅供华仁中学师生教学使用，请勿盗用或商用
+  ═══════════════════════════════════════════════
+-->
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="author" content="蔡逸众 (ecchua79) - 华仁中学 Chinese High School">
+    <title>宇宙尺度探索 - 从地月系到总星系</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            color: #fff;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .header {
+            padding: 15px 20px;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.85), transparent);
+        }
+        h1 {
+            margin: 0;
+            font-size: 22px;
+            letter-spacing: 1px;
+            text-shadow: 0 0 10px rgba(255,255,255,0.3);
+        }
+        .subtitle {
+            font-size: 11px;
+            color: #aaa;
+            margin-top: 3px;
+        }
+        
+        /* 导航控制栏 */
+        .controls {
+            padding: 15px 20px;
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            white-space: nowrap;
+            pointer-events: auto;
+            background: linear-gradient(to top, rgba(0,0,0,0.9), transparent);
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+        .controls::-webkit-scrollbar {
+            display: none;
+        }
+        
+        button {
+            background: rgba(20, 40, 80, 0.6);
+            border: 1px solid rgba(100, 150, 255, 0.3);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(5px);
+            flex-shrink: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+        button:hover, button.active {
+            background: rgba(40, 100, 200, 0.85);
+            border-color: #fff;
+            box-shadow: 0 0 12px rgba(100, 150, 255, 0.5);
+        }
+
+        /* 可折叠信息面板 */
+        #info-panel {
+            position: absolute;
+            right: 20px;
+            top: 80px;
+            width: 280px;
+            max-width: calc(100% - 40px);
+            background: rgba(10, 15, 30, 0.85);
+            border: 1px solid rgba(100, 150, 255, 0.2);
+            border-radius: 8px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+            backdrop-filter: blur(10px);
+            pointer-events: auto;
+            transition: all 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+            overflow: hidden;
+            z-index: 20;
+        }
+        
+        #info-panel.collapsed {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: rgba(20, 40, 80, 0.8);
+            border-color: rgba(100, 150, 255, 0.5);
+        }
+
+        .toggle-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 24px;
+            height: 24px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.1);
+            transition: background 0.3s;
+            z-index: 21;
+        }
+        .toggle-btn:hover {
+            background: rgba(255,255,255,0.25);
+        }
+
+        .toggle-icon {
+            width: 12px;
+            height: 12px;
+            stroke: white;
+            stroke-width: 2;
+            fill: none;
+            transition: transform 0.4s;
+        }
+        .collapsed .toggle-icon {
+            transform: rotate(45deg);
+        }
+
+        .info-content {
+            padding: 18px;
+            transition: opacity 0.3s;
+        }
+        .collapsed .info-content {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        #info-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #4a90e2;
+            margin-top: 0;
+            margin-bottom: 10px;
+            padding-right: 25px;
+        }
+        #info-desc {
+            font-size: 13px;
+            line-height: 1.5;
+            color: #ddd;
+            margin-bottom: 0;
+        }
+        #info-data {
+            font-size: 11.5px;
+            line-height: 1.6;
+            color: #8fd8ff;
+            background: rgba(74, 144, 226, 0.12);
+            border: 1px solid rgba(100, 180, 255, 0.3);
+            border-radius: 6px;
+            padding: 7px 10px;
+            margin: 10px 0 12px 0;
+            letter-spacing: 0.2px;
+        }
+        
+        .collapsed-hint {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 44px;
+            height: 44px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: bold;
+            color: #4a90e2;
+            pointer-events: none;
+        }
+        .collapsed .collapsed-hint {
+            display: flex;
+        }
+
+        /* 极客相机控制浮窗 */
+        #camera-settings {
+            position: absolute;
+            right: 20px;
+            bottom: 90px;
+            background: rgba(10, 15, 30, 0.85);
+            border: 1px solid rgba(100, 150, 255, 0.3);
+            border-radius: 20px;
+            padding: 5px;
+            display: flex;
+            gap: 5px;
+            pointer-events: auto;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+            z-index: 20;
+        }
+        .cam-btn {
+            background: transparent;
+            border: none;
+            color: #888;
+            padding: 6px 12px;
+            font-size: 11px;
+            cursor: pointer;
+            border-radius: 15px;
+            transition: all 0.3s;
+            flex-shrink: 0;
+            box-shadow: none;
+        }
+        .cam-btn.active {
+            background: rgba(100, 150, 255, 0.3);
+            color: #fff;
+            text-shadow: 0 0 5px rgba(255,255,255,0.5);
+        }
+
+        .loader {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 16px;
+            z-index: 100;
+            pointer-events: none;
+            transition: opacity 1s;
+            letter-spacing: 1px;
+        }
+
+        /* 版权水印 */
+        .watermark {
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.3);
+            letter-spacing: 0.5px;
+            margin-top: 4px;
+            user-select: none;
+        }
+
+
+        /* ===== 封面页 / 使用说明 ===== */
+        #cover {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 200;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            background:
+                radial-gradient(1px 1px at 12% 18%, rgba(255,255,255,.9), transparent),
+                radial-gradient(1px 1px at 78% 12%, rgba(255,255,255,.7), transparent),
+                radial-gradient(1.5px 1.5px at 33% 64%, rgba(180,210,255,.9), transparent),
+                radial-gradient(1px 1px at 90% 58%, rgba(255,255,255,.6), transparent),
+                radial-gradient(1.5px 1.5px at 56% 88%, rgba(255,220,180,.8), transparent),
+                radial-gradient(1px 1px at 6% 82%, rgba(255,255,255,.7), transparent),
+                radial-gradient(ellipse at 50% 15%, rgba(22,44,96,.94), rgba(0,0,8,.97) 72%);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            transition: opacity .6s ease;
+        }
+        #cover.hide { opacity: 0; pointer-events: none; }
+        .cover-scroll {
+            width: 100%;
+            max-width: 820px;
+            height: 100%;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 30px 18px 44px;
+            box-sizing: border-box;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(100,150,255,.4) transparent;
+        }
+        .cover-tag {
+            text-align: center;
+            font-size: 11px;
+            letter-spacing: 5px;
+            color: #6fa8ff;
+        }
+        .cover-title {
+            text-align: center;
+            font-size: 36px;
+            font-weight: bold;
+            letter-spacing: 5px;
+            margin: 10px 0 6px;
+            background: linear-gradient(90deg, #8fd8ff, #4a90e2 50%, #c9a0ff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            filter: drop-shadow(0 0 12px rgba(100,150,255,.45));
+        }
+        .cover-sub {
+            text-align: center;
+            font-size: 13px;
+            color: #aab4c8;
+            letter-spacing: 1px;
+        }
+        .cover-lead {
+            margin: 16px auto 0;
+            max-width: 620px;
+            text-align: center;
+            font-size: 13px;
+            line-height: 1.8;
+            color: #cfd6e4;
+        }
+        .cover-sec { margin-top: 24px; }
+        .cover-sec h2 {
+            margin: 0 0 11px;
+            padding-left: 10px;
+            border-left: 3px solid #4a90e2;
+            font-size: 15px;
+            letter-spacing: 1px;
+            color: #4a90e2;
+        }
+        .cover-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 10px;
+        }
+        .cover-card {
+            background: rgba(10,15,30,.85);
+            border: 1px solid rgba(100,150,255,.22);
+            border-radius: 8px;
+            padding: 12px 14px;
+            font-size: 12.5px;
+            line-height: 1.7;
+            color: #d6dbe6;
+        }
+        .cover-card b {
+            display: block;
+            margin-bottom: 3px;
+            font-size: 13.5px;
+            color: #8fd8ff;
+        }
+        .cover-card .k {
+            display: inline-block;
+            margin-right: 4px;
+            padding: 0 7px;
+            border-radius: 9px;
+            font-size: 11px;
+            background: rgba(74,144,226,.22);
+            color: #b9dcff;
+        }
+        .ladder-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 8px;
+        }
+        .ladder-name { font-size: 13px; color: #fff; }
+        .ladder-name em {
+            margin-right: 6px;
+            font-style: normal;
+            font-weight: bold;
+            color: #4a90e2;
+        }
+        .ladder-size { font-size: 11.5px; color: #8fd8ff; text-align: right; }
+        .ladder-bar {
+            height: 4px;
+            margin-top: 8px;
+            border-radius: 2px;
+            overflow: hidden;
+            background: rgba(255,255,255,.08);
+        }
+        .ladder-bar span {
+            display: block;
+            height: 100%;
+            border-radius: 2px;
+            background: linear-gradient(90deg, #3a7bd5, #8fd8ff);
+            box-shadow: 0 0 6px rgba(100,180,255,.6);
+        }
+        .cover-note {
+            margin: 9px 2px 0;
+            font-size: 11.5px;
+            line-height: 1.7;
+            color: #8c97ad;
+        }
+        .legend-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 12px;
+            background: rgba(10,15,30,.85);
+            border: 1px solid rgba(100,150,255,.18);
+            border-radius: 8px;
+            font-size: 12.5px;
+            line-height: 1.6;
+            color: #d6dbe6;
+        }
+        .legend-row + .legend-row { margin-top: 8px; }
+        .legend-ring {
+            flex-shrink: 0;
+            width: 16px; height: 16px;
+            border-radius: 50%;
+            border: 3px solid;
+            box-sizing: border-box;
+        }
+        .cover-tasks {
+            margin: 0;
+            padding-left: 20px;
+            font-size: 12.5px;
+            line-height: 1.8;
+            color: #d6dbe6;
+        }
+        .cover-tasks li { margin-bottom: 6px; }
+        .cover-tasks li::marker { color: #4a90e2; font-weight: bold; }
+        .cover-tips {
+            margin-top: 10px;
+            padding: 8px 12px;
+            border: 1px dashed rgba(100,150,255,.35);
+            border-radius: 8px;
+            font-size: 12px;
+            line-height: 1.8;
+            color: #b6c0d4;
+        }
+        .cover-tips summary { cursor: pointer; color: #8fd8ff; }
+        .cover-tips ol { margin: 6px 0 0; padding-left: 20px; }
+        .cover-rules {
+            margin: 0;
+            padding-left: 18px;
+            font-size: 12.5px;
+            line-height: 1.8;
+            color: #cfd6e4;
+        }
+        .cover-rules li { margin-bottom: 4px; }
+        #cover-start {
+            display: block;
+            margin: 28px auto 10px;
+            padding: 12px 38px;
+            font-size: 15px;
+            letter-spacing: 3px;
+            border-radius: 26px;
+            border: 1px solid #9cc4ff;
+            background: linear-gradient(135deg, rgba(40,100,200,.92), rgba(120,70,200,.88));
+            box-shadow: 0 0 18px rgba(100,150,255,.55);
+        }
+        #cover-start:hover { box-shadow: 0 0 28px rgba(140,190,255,.85); }
+        .cover-hint {
+            text-align: center;
+            font-size: 11px;
+            color: #7d889e;
+        }
+        .cover-credit {
+            margin-top: 14px;
+            text-align: center;
+            font-size: 11.5px;
+            line-height: 1.9;
+            letter-spacing: 1px;
+            color: rgba(255,255,255,.45);
+        }
+        .cover-credit small { display: block; font-size: 10px; color: rgba(255,255,255,.28); }
+        #help-open {
+            position: absolute;
+            top: 14px; right: 20px;
+            z-index: 25;
+            padding: 6px 14px;
+            font-size: 12px;
+            pointer-events: auto;
+        }
+        @media (max-width: 600px) {
+            .cover-title { font-size: 28px; letter-spacing: 3px; }
+            .cover-scroll { padding: 24px 14px 40px; }
+            #help-open { top: 10px; right: 14px; padding: 5px 12px; }
+        }
+
+        @media (max-width: 768px) {
+            h1 { font-size: 18px; }
+            #info-panel {
+                top: auto;
+                bottom: 140px; /* 为下方相机设置区留出空位 */
+                right: 15px;
+                width: calc(100% - 30px);
+                max-width: 340px;
+            }
+            #info-panel.collapsed {
+                width: 40px;
+                height: 40px;
+                bottom: 140px;
+                right: 15px;
+            }
+            #camera-settings {
+                bottom: 90px;
+                right: 15px;
+                width: calc(100% - 30px);
+                max-width: 340px;
+                justify-content: space-around;
+            }
+            .collapsed-hint {
+                width: 40px;
+                height: 40px;
+                font-size: 16px;
+            }
+            .toggle-btn {
+                top: 8px;
+                right: 8px;
+            }
+        }
+    
+        #ui-layer { display: block; }
+        .header { padding-right: 125px; }
+        .controls { position: absolute; left:0; right:0; bottom:0; padding: 10px 14px max(10px, env(safe-area-inset-bottom)); }
+        #lesson-tools { position:absolute; left:14px; bottom:108px; max-width:calc(100% - 28px); display:flex; gap:6px; flex-wrap:wrap; pointer-events:auto; z-index:23; }
+        #lesson-tools button, #lesson-tools select, #scale-nav button { font-size:12px; padding:7px 11px; }
+        #lesson-tools select { border-radius:16px; color:white; background:#132440; border:1px solid #49658e; }
+        #scale-nav { position:absolute; left:14px; right:14px; bottom:52px; display:flex; align-items:center; gap:8px; pointer-events:auto; background:rgba(8,16,34,.9); border:1px solid #34517b; border-radius:14px; padding:6px 9px; z-index:22; }
+        #scale-nav input { flex:1; min-width:35px; accent-color:#8fd8ff; }
+        #scale-count { font-size:12px; color:#9dd6ff; min-width:105px; text-align:center; }
+        #relation { position:absolute; left:18px; top:93px; max-width:calc(100% - 340px); font-size:12px; line-height:1.7; color:#b8c8e5; background:rgba(0,0,0,.55); border-radius:8px; padding:6px 10px; }
+        #relation b { color:#ffda85; }
+        #notice { position:absolute; left:18px; top:145px; font-size:11px; color:#ffda85; }
+        #camera-settings { bottom:165px; }
+        #labels { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+        .obj-label { position:absolute; transform:translate(-50%,-115%); white-space:nowrap; color:#e7f4ff; font-size:12px; background:rgba(7,15,30,.78); border:1px solid #5a81ac; padding:3px 6px; border-radius:5px; }
+        #info-panel { max-height:calc(100% - 280px); overflow:auto; }
+        #info-data { font-size:13px; } #info-desc { font-size:14px; }
+        .cover-actions { position:relative; bottom:auto; margin-top:18px; padding:10px; background:rgba(8,15,35,.94); border:1px solid #38588a; border-radius:12px; z-index:2; text-align:center; }
+        .cover-actions button { margin:0 auto; }
+        .cover-quick { display:block; margin:20px auto 0; padding:11px 32px; background:#245ab1; font-size:15px; }
+        .guide-diagram { width:100%; height:auto; display:block; border:1px solid #30476a; border-radius:10px; background:#080e20; }
+        #runtime-error { display:none; margin:14px auto; padding:12px; border:1px solid #d3a75a; border-radius:8px; color:#ffda85; font-size:13px; line-height:1.6; }
+        @media(max-width:768px) {
+          .header { padding:10px 112px 10px 12px; } h1 {font-size:16px;} .subtitle,.watermark{font-size:10px;}
+          #relation {left:10px;right:10px;top:75px;max-width:none;font-size:10px; padding:3px 6px;}
+          #notice {top:112px;left:12px;font-size:10px;}
+          #lesson-tools {left:8px;bottom:99px;gap:4px;max-width:calc(100% - 16px);}
+          #lesson-tools button,#lesson-tools select,#scale-nav button {font-size:11px;padding:6px 8px;}
+          #scale-nav {left:8px;right:8px;bottom:48px;gap:4px;padding:4px;}
+          #scale-count{font-size:10px;min-width:76px;}
+          #camera-settings {bottom:178px;right:10px;width:auto;max-width:calc(100% - 20px);}
+          #info-panel,#info-panel.collapsed {bottom:222px;right:10px;max-height:calc(100% - 340px);}
+          #info-panel.collapsed {max-height:none;}
+          #lesson-tools {max-height:72px;overflow:auto;}
+          .controls {padding:7px 8px;gap:5px;} .controls button{font-size:12px;padding:7px 10px;}
+          .obj-label {font-size:10px;padding:2px 4px;}
+        }
+        @media(max-height:520px) and (orientation:landscape) { #relation{top:62px;max-width:calc(100% - 270px);} #notice{top:98px;} #info-panel {top:54px;bottom:auto;max-height:calc(100% - 220px);width:230px;} #info-panel.collapsed{top:54px;bottom:auto;} #camera-settings{bottom:145px;} #lesson-tools{bottom:95px;} }
+    </style>
+    <!-- 引入 Three.js 和 OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- 引入 GSAP 动画库 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+</head>
+<body>
+
+    <div id="loading" class="loader">正在构建嵌套宇宙空间...</div>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer">
+        <div class="header">
+            <h1>宏观宇宙尺度演示</h1>
+            <div class="subtitle">滑动下方菜单或双指缩放探索嵌套宇宙</div>
+            <div class="watermark">华仁中学 科学实验室 · 蔡逸众 (ecchua79) 制作</div>
+        </div>
+
+        <button id="help-open" onclick="openCover()">❓ 使用说明</button>
+
+        <!-- 可折叠信息面板 -->
+        <div id="info-panel">
+            <div class="collapsed-hint">ℹ</div>
+            <div class="toggle-btn" role="button" tabindex="0" aria-label="展开或收起信息" onclick="toggleInfoPanel(event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleInfoPanel(event);}">
+                <svg class="toggle-icon" viewBox="0 0 12 12">
+                    <line id="line1" x1="2" y1="2" x2="10" y2="10" />
+                    <line id="line2" x1="10" y1="2" x2="2" y2="10" />
+                </svg>
+            </div>
+            
+            <div class="info-content">
+                <h2 id="info-title">地月系</h2>
+                <div id="info-data">🛰️ 地月平均距离 38.4万 km ≈ 1.28 光秒　·　月球公转周期 27.3 天</div>
+                <p id="info-desc">地球与月球组成的引力系统。在标准视角下，月球沿逆时针方向公转。</p>
+            </div>
+        </div>
+
+        <!-- 相机模式控制浮窗 -->
+        <div id="camera-settings">
+            <button class="cam-btn active" id="cam-track" onclick="setCameraMode('track')">🛰️ 轨道锁定追踪</button>
+            <button class="cam-btn" id="cam-static" onclick="setCameraMode('static')">🔭 星系静态俯瞰</button>
+        </div>
+
+        <div id="labels" aria-hidden="true"></div>
+        <div id="relation"></div><div id="notice">大小、距离及运动速度均为教学示意，非等比例</div>
+        <div id="lesson-tools" aria-label="课堂控制">
+          <button id="play-toggle" onclick="toggleMotion()">⏸ 暂停</button>
+          <select id="speed-select" aria-label="运动速度" onchange="setMotionSpeed(this.value)"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option></select>
+          <button onclick="zoomTo(currentScaleIndex)">↺ 重置视角</button>
+          <button id="labels-toggle" class="active" onclick="toggleLabels()">名称</button>
+          <button id="orbits-toggle" class="active" onclick="toggleOrbits()">轨道</button>
+          <button id="markers-toggle" class="active" onclick="toggleMarkers()">定位</button>
+          <button id="quality-toggle" onclick="toggleQuality()">画质</button>
+          <button id="auto-toggle" onclick="toggleAuto()">▶ 自动演示</button>
+          <button onclick="toggleFullscreen()">全屏</button>
+        </div>
+        <div id="scale-nav"><button id="prev-stage" onclick="selectScale(currentScaleIndex-1)">‹ 上一层</button><input id="scale-slider" type="range" min="0" max="7" step="1" value="0" aria-label="探索尺度" oninput="previewScale(this.value)" onchange="selectScale(Number(this.value))"><span id="scale-count">1 / 8 地月系</span><button id="next-stage" onclick="selectScale(currentScaleIndex+1)">下一层 ›</button></div>
+        <div class="controls">
+            <button onclick="zoomTo(0)" class="active" id="btn-0">1. 地月系</button>
+            <button onclick="zoomTo(1)" id="btn-1">2. 太阳系</button>
+            <button onclick="zoomTo(2)" id="btn-2">3. 柯伊伯带</button>
+            <button onclick="zoomTo(3)" id="btn-3">4. 银河系</button>
+            <button onclick="zoomTo(4)" id="btn-4">5. 本星系群</button>
+            <button onclick="zoomTo(5)" id="btn-5">6. 室女座超星系团</button>
+            <button onclick="zoomTo(6)" id="btn-6">7. 拉尼亚凯亚超星系团</button>
+            <button onclick="zoomTo(7)" id="btn-7">8. 可观测宇宙</button>
+        </div>
+    </div>
+
+
+    <!-- ===== 封面页 / 使用说明 ===== -->
+    <div id="cover">
+        <div class="cover-scroll">
+
+            <div class="cover-tag">SCIENCE LAB · 3D INTERACTIVE</div>
+            <div class="cover-title">宇宙尺度探索</div>
+            <div class="cover-sub">从地月系到可观测宇宙 · 8 个层级 · 嵌套式 3D 演示</div>
+            <p class="cover-lead">
+                我们住在地球上，地球属于太阳系，太阳系属于银河系……<br>
+                点击下方的按钮，让镜头一级一级退远，亲眼看看<b style="color:#8fd8ff;">我们在宇宙中的位置</b>。
+            </p>
+
+            <button class="cover-quick" onclick="closeCover()">🚀 开始探索</button>
+            <div id="runtime-error" role="alert"></div>
+            <div class="cover-sec"><h2>快速上手 · 界面示意</h2>
+            <svg class="guide-diagram" viewBox="0 0 720 355" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="操作界面示意图">
+              <rect x="10" y="10" width="700" height="335" rx="12" fill="#080f21" stroke="#41658e"/>
+              <g font-family="sans-serif" fill="#e7efff"><text x="28" y="37" font-size="19" font-weight="bold">宏观宇宙尺度演示</text><text x="28" y="59" font-size="12" fill="#b8c8e5">地月系 → 太阳系 → 银河系 → …</text><text x="28" y="77" font-size="11" fill="#ffda85">非等比例教学示意</text>
+              <rect x="606" y="22" width="88" height="25" rx="12" fill="#183b68"/><text x="650" y="39" font-size="12" text-anchor="middle">使用说明</text>
+              <ellipse cx="276" cy="160" rx="150" ry="63" fill="none" stroke="#8b9fb8" stroke-dasharray="5 5"/><circle cx="276" cy="160" r="46" fill="#246ab1"/><path d="M247 137l21 -15 19 15 -10 18 -17 2 -3 19 -15 -13z M287 167l22 0 3 14 -20 13z" fill="#72a963"/><circle cx="426" cy="160" r="12" fill="#b9bfc6"/><path d="M249 211l54 -102" stroke="#ffe09a" stroke-dasharray="5 4"/><text x="307" y="112" font-size="12">地轴</text><text x="443" y="154" font-size="12">月球</text>
+              <rect x="510" y="71" width="181" height="101" rx="8" fill="#142744" stroke="#5079a4"/><text x="522" y="91" font-size="14" fill="#8fd8ff">① 信息面板  ×</text><text x="522" y="112" font-size="11">名称、真实数据、观察重点</text><text x="522" y="133" font-size="11">地月平均距离 38.4 万 km</text><text x="522" y="151" font-size="11">月球公转约 27.3 天</text>
+              <rect x="487" y="192" width="204" height="26" rx="13" fill="#183050"/><text x="589" y="209" font-size="12" text-anchor="middle">② 追踪 / 静态视角</text>
+              <rect x="27" y="232" width="664" height="27" rx="9" fill="#1b3458"/><text x="38" y="249" font-size="12">③ 暂停  ·  1×  ·  重置  ·  名称  ·  轨道  ·  定位  ·  画质  ·  自动演示  ·  全屏</text>
+              <rect x="27" y="268" width="664" height="29" rx="10" fill="#162744"/><text x="42" y="286" font-size="12">④ 上一层</text><path d="M128 283H478" stroke="#527ea9" stroke-width="4"/><circle cx="128" cy="283" r="7" fill="#8fd8ff"/><text x="491" y="286" font-size="12">1 / 8 地月系　下一层</text>
+              <rect x="27" y="305" width="664" height="27" rx="9" fill="#1a3760"/><text x="39" y="322" font-size="12">⑤ 地月系　 太阳系　 柯伊伯带　 银河系　 本星系群　 …（左右滑动）</text></g>
+            </svg><p class="cover-note">上图为操作布局示意，并非实际3D截图。手机布局会按屏幕大小自动调整。</p>
+            <div class="cover-grid" style="margin-top:10px">
+              <div class="cover-card"><b>① 信息面板</b>读取实际尺度和科学概念，点 × 收起；点 ℹ 展开。</div>
+              <div class="cover-card"><b>② 相机模式</b>追踪模式跟随当前天体位置；静态模式不自动跟随。仍可手动旋转、缩放。</div>
+              <div class="cover-card"><b>③ 课堂工具</b>暂停运动后仍可拖动；速度倍率仅改变演示速度。重置恢复当前标准视角；名称、轨道与定位可开关；画质切换粒子数及分辨率；自动演示从地月系出发，每层停留约8秒后继续；全屏需浏览器支持。</div>
+              <div class="cover-card"><b>④⑤ 尺度导航</b>拖动滑块后松开，或使用上一层／下一层；也可直接点底部八个层级。滚轮或双指缩放到相邻尺度时会自动转场。</div>
+            </div></div>
+            <div class="cover-sec"><h2>空间包含关系</h2><div class="cover-card" style="text-align:center;color:#8fd8ff">可观测宇宙 → 拉尼亚凯亚超星系团 → 室女座超星系团 → 本星系群 → 银河系 → 太阳系（含柯伊伯带）→ 地月系</div><p class="cover-note">八个按钮是观察尺度，不是八个严格嵌套的独立系统；柯伊伯带本身属于太阳系。</p></div>
+            <div class="cover-sec">
+                <h2>① 八个尺度，一路退远</h2>
+                <div class="cover-grid">
+                    <div class="cover-card">
+                        <div class="ladder-top"><span class="ladder-name"><em>1</em>地月系</span><span class="ladder-size">地月距离 约 38.4 万 km</span></div>
+                        <div class="ladder-bar"><span style="width:4.0%"></span></div>
+                    </div>
+                    <div class="cover-card">
+                        <div class="ladder-top"><span class="ladder-name"><em>2</em>太阳系</span><span class="ladder-size">海王星轨道直径 ≈ 60 AU（约 90 亿 km）</span></div>
+                        <div class="ladder-bar"><span style="width:26.8%"></span></div>
+                    </div>
+                    <div class="cover-card">
+                        <div class="ladder-top"><span class="ladder-name"><em>3</em>柯伊伯带</span><span class="ladder-size">外缘直径 ≈ 100 AU</span></div>
+                        <div class="ladder-bar"><span style="width:28.0%"></span></div>
+                    </div>
+                    <div class="cover-card">
+                        <div class="ladder-top"><span class="ladder-name"><em>4</em>银河系</span><span class="ladder-size">直径 约 10–20 万光年</span></div>
+                        <div class="ladder-bar"><span style="width:69.7%"></span></div>
+                    </div>
+                    <div class="cover-card">
+                        <div class="ladder-top"><span class="ladder-name"><em>5</em>本星系群</span><span class="ladder-size">直径 约 1000 万光年</span></div>
+                        <div class="ladder-bar"><span style="width:79.2%"></span></div>
+                    </div>
+                    <div class="cover-card">
+                        <div class="ladder-top"><span class="ladder-name"><em>6</em>室女座超星系团</span><span class="ladder-size">直径 约 1.1 亿光年</span></div>
+                        <div class="ladder-bar"><span style="width:84.7%"></span></div>
+                    </div>
+                    <div class="cover-card">
+                        <div class="ladder-top"><span class="ladder-name"><em>7</em>拉尼亚凯亚超星系团</span><span class="ladder-size">直径 约 5.2 亿光年</span></div>
+                        <div class="ladder-bar"><span style="width:88.2%"></span></div>
+                    </div>
+                    <div class="cover-card">
+                        <div class="ladder-top"><span class="ladder-name"><em>8</em>可观测宇宙</span><span class="ladder-size">直径 约 930 亿光年</span></div>
+                        <div class="ladder-bar"><span style="width:100.0%"></span></div>
+                    </div>
+                </div>
+                <p class="cover-note">
+                    条的长度表示真实大小的数量级（对数坐标：条每增长约 5%，真实尺度约增大 10 倍；地月系用平均距离，其余用代表性直径）。
+                    各层级的详细数据，会在探索时显示在信息面板的蓝色数据条里。
+                </p>
+            </div>
+
+            <div class="cover-sec">
+                <h2>② 基本操作</h2>
+                <div class="cover-grid">
+                    <div class="cover-card"><b>🚀 切换尺度</b>
+                        点击底部按钮、上一层／下一层，或拖动尺度滑块后松开，镜头约 2.5 秒飞往目标。底部按钮可左右滑动。</div>
+                    <div class="cover-card"><b>🔄 旋转视角</b>
+                        <span class="k">电脑</span>按住鼠标左键拖动<br>
+                        <span class="k">手机</span>单指拖动</div>
+                    <div class="cover-card"><b>🔍 缩放</b>
+                        <span class="k">电脑</span>滚动鼠标滚轮<br>
+                        <span class="k">手机</span>双指捏合 / 张开<br>
+                        手动缩放到相邻层级的范围时，镜头会自动转场并更新信息面板。</div>
+                    <div class="cover-card"><b>✋ 平移</b>
+                        <span class="k">电脑</span>按住鼠标右键拖动<br>
+                        <span class="k">手机</span>双指同方向拖动</div>
+                    <div class="cover-card"><b>ℹ️ 信息面板</b>
+                        显示当前层级的名称、真实数据和说明。电脑在右上方，手机在下方。
+                        点面板上的 ✕ 可以收起，收起后变成圆形按钮，点一下再展开。手机默认是收起的。</div>
+                    <div class="cover-card"><b>❓ 重看说明</b>
+                        点击屏幕右上角的「使用说明」按钮，随时可以回到这一页。</div>
+                </div>
+            </div>
+
+            <div class="cover-sec">
+                <h2>③ 两种相机模式</h2>
+                <div class="cover-grid">
+                    <div class="cover-card"><b>🛰️ 轨道锁定追踪（默认）</b>
+                        镜头跟着天体一起运动，中心的天体始终留在画面中央，同时仍可用手指或鼠标自由旋转、缩放。适合观察「某一个天体本身」。</div>
+                    <div class="cover-card"><b>🔭 星系静态俯瞰</b>
+                        镜头固定在空间中不动，天体会在画面里自转、公转、慢慢飘过。适合观察「太阳系是怎样随银河系中的运动」。</div>
+                </div>
+                <p class="cover-note">切换按钮在屏幕右下方的小浮窗里。</p>
+            </div>
+
+            <div class="cover-sec">
+                <h2>④ 画面里的发光标记环</h2>
+                <div class="legend-row"><i class="legend-ring" style="border-color:#1e90ff;box-shadow:0 0 8px #1e90ff;"></i>
+                    <span><b style="color:#8fd8ff;">蓝色环</b>（太阳系、柯伊伯带）：地球在第三条轨道上的位置</span></div>
+                <div class="legend-row"><i class="legend-ring" style="border-color:#ffaa00;box-shadow:0 0 8px #ffaa00;"></i>
+                    <span><b style="color:#ffcc66;">橙黄色环</b>（银河系）：太阳系的位置，在猎户支臂附近，不在中心</span></div>
+                <div class="legend-row"><i class="legend-ring" style="border-color:#3399ff;box-shadow:0 0 8px #3399ff;"></i>
+                    <span><b style="color:#8fd8ff;">蓝色环</b>（本星系群）：银河系在星系群中的位置</span></div>
+                <div class="legend-row"><i class="legend-ring" style="border-color:#66ccff;box-shadow:0 0 8px #66ccff;"></i>
+                    <span><b style="color:#8fd8ff;">浅蓝色大环</b>（拉尼亚凯亚）：我们所在的室女座超星系团</span></div>
+                <div class="legend-row"><i class="legend-ring" style="border-color:#66ccff;"></i><span>浅蓝色环（室女座超星系团）：本星系群的位置。</span></div><div class="legend-row"><i class="legend-ring" style="border-color:#ffdd88;"></i><span>黄色环（可观测宇宙）：观测者位置，示意视界中心，不是宇宙中心。</span></div><p class="cover-note">标记环用于定位我们所在的区域，可通过「定位」开关控制。</p>
+            </div>
+
+            <div class="cover-sec">
+                <h2>⑤ 课堂观察任务</h2>
+                <ol class="cover-tasks">
+                    <li><b style="color:#8fd8ff;">地月系：</b>盯住月球表面的暗色斑块（月海），看月球绕地球转一圈的过程中，它是否一直朝着地球？从北极上方看，地球自转与月球公转方向相同吗？地轴是竖直的吗？</li>
+                    <li><b style="color:#8fd8ff;">太阳系 → 柯伊伯带：</b>海王星轨道附近及外侧还有什么？它属于太阳系吗？</li>
+                    <li><b style="color:#8fd8ff;">银河系：</b>找到橙黄色环，太阳系在银河系的中心还是边缘？切换到「星系静态俯瞰」，看看它怎样随着银河系移动。</li>
+                    <li><b style="color:#8fd8ff;">本星系群 → 拉尼亚凯亚：</b>依次点击，说出银河系属于哪个星系群、哪个超星系团。</li>
+                    <li><b style="color:#8fd8ff;">总结：</b>从地月系一路退到可观测宇宙，用一句话说说「我们在宇宙中的位置」。</li>
+                </ol>
+                <details class="cover-tips">
+                    <summary>教师提示（参考答案）</summary>
+                    <ol>
+                        <li>月海始终朝向地球，这是潮汐锁定（自转周期等于公转周期，约 27.3 天）；从北极上空看，地球自转和月球公转都是逆时针；地轴倾斜约 23.5°。</li>
+                        <li>柯伊伯带是由冰质小天体组成的环带，冥王星、妊神星都在其中，距离太阳约 30–50 AU，位于海王星轨道附近及其外侧。</li>
+                        <li>太阳系位于猎户支臂附近，距银心约 2.6 万光年；银河系中的恒星绕银心运动，太阳系绕银心一圈约 2.3 亿年。</li>
+                        <li>太阳系 → 银河系 → 本星系群 → 室女座超星系团 → 拉尼亚凯亚超星系团 → 可观测宇宙。</li>
+                        <li>例：我们在太阳系的第三颗行星上，太阳系在银河系的一条支臂附近，银河系只是拉尼亚凯亚超星系团里约 10 万个星系中的一个。</li>
+                    </ol>
+                </details>
+            </div>
+
+            <div class="cover-sec">
+                <h2>⑥ 使用须知</h2>
+                <ul class="cover-rules">
+                    <li><b style="color:#ffcc66;">这是示意图，不是等比例模型。</b>为了能在同一个画面里看清，各层级之间的大小比例已被大幅压缩（实际尺度跨度极大），形状也经过简化。真实数据请以信息面板的蓝色数据条和上方的对数条为准。</li>
+                    <li>太阳系在银河系及更大的视角里，会被缩小显示。</li>
+                    <li>星系、星系团里的星点由程序随机生成，每次打开的分布略有不同。</li>
+                    <li>粒子数量较多，手机卡顿时请选择「流畅」画质；建议使用横屏。需要联网加载3D库。</li>
+                    <li>本演示仅供教学使用，请勿盗用或商用。</li>
+                </ul>
+            </div>
+
+            <div class="cover-actions"><button id="cover-start" onclick="closeCover()">🚀 开始探索</button></div>
+            <div class="cover-hint">也可以按 Esc 键进入</div>
+
+            <div class="cover-credit">
+                峇株吧辖华仁中学出品<br>
+                蔡逸众老师 制作
+                <small>Chinese High School · ecchua79</small>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+    function reportRuntimeError(message) { const el=document.getElementById('runtime-error'); el.style.display='block'; el.textContent=message; }
+    window.addEventListener('error', function(e){ if(e.target && e.target.tagName==='SCRIPT') reportRuntimeError('3D组件加载失败，请检查网络后刷新网页。'); });
+    </script>
+    <script>
+        // --- 嵌套宇宙绝对坐标配置体系 ---
+        if (!window.THREE || !THREE.OrbitControls || !window.gsap) { reportRuntimeError('3D组件未能加载。请检查网络后刷新网页；封面说明仍可阅读。'); throw new Error('3D library unavailable'); }
+        const worldPositions = {
+            earthMoon: new THREE.Vector3(17018, 4000, -5000),
+            solarSystem: new THREE.Vector3(17000, 4000, -5000),
+            milkyWay: new THREE.Vector3(16200, 4000, -5800),
+            localGroup: new THREE.Vector3(17000, 4000, -7000),
+            supercluster: new THREE.Vector3(15000, 5000, -10000),
+            laniakea: new THREE.Vector3(15000, 5000, -10000), // 室女座超星系团正是拉尼亚凯亚在此处的一个"叶瓣"，锚点复用同一坐标
+            universe: new THREE.Vector3(0, 0, 0)
+        };
+
+        const scales = [
+            {
+                title: "地月系",
+                desc: "地球与月球组成地月系。月球绕地球公转，同时自转，近乎同一面朝向地球。地球自转比月球公转快。观察地轴与月球轨道。",
+                data: "🛰️ 地月平均距离 38.4万 km ≈ 1.28 光秒　·　月球公转周期 27.3 天",
+                target: worldPositions.earthMoon,
+                offset: new THREE.Vector3(0, 12, 11),
+                visibleRange: [0, 50]
+            },
+            {
+                title: "太阳系",
+                desc: "太阳系由太阳、八大行星和其他天体组成。地球是距离太阳第三近的行星。火星与木星之间有小行星带。观察行星顺序和公转方向。",
+                data: "☀️ 日地距离(1 AU) 1.5亿 km ≈ 8.3 光分　·　海王星轨道半径约 30 AU",
+                target: worldPositions.solarSystem,
+                offset: new THREE.Vector3(0, 50, 150),
+                visibleRange: [30, 260]
+            },
+            {
+                title: "柯伊伯带",
+                desc: "柯伊伯带是海王星轨道附近及外侧的冰质小天体区域，属于太阳系。冥王星是其中的代表天体。为突出环带，行星区域在此视角适当缩小（非等比例）。",
+                data: "❄️ 半径约 30–50 AU　·　代表天体：冥王星、妊神星　·　属于太阳系",
+                target: worldPositions.solarSystem,
+                offset: new THREE.Vector3(0, 120, 300),
+                visibleRange: [260, 790]
+            },
+            {
+                title: "银河系",
+                desc: "银河系是一个棒旋星系，包含大量恒星。太阳系位于猎户支臂附近，不在银河系中心。观察银心、旋臂及黄色定位环。",
+                data: "🌌 直径约 10万–20万光年　·　太阳距银心约 2.6万光年　·　恒星约千亿至数千亿颗",
+                target: worldPositions.milkyWay,
+                offset: new THREE.Vector3(0, 1500, 2790), 
+                visibleRange: [790, 7000]
+            },
+            {
+                title: "本星系群",
+                desc: "本星系群由银河系、仙女座星系、三角座星系及众多较小星系组成。观察三个主要星系，理解星系群由多个星系组成。",
+                data: "🔭 直径约 1000万光年　·　成员众多（含多个大型星系）",
+                target: worldPositions.localGroup,
+                offset: new THREE.Vector3(0, 5000, 15000),
+                visibleRange: [6000, 50000]
+            },
+            {
+                title: "室女座超星系团",
+                desc: "室女座超星系团包含本星系群及许多其他星系群和星系团。观察星系如何聚集成群。",
+                data: "🕸️ 直径约 1.1亿光年　·　包含约 100个星系群/星系团",
+                target: worldPositions.supercluster,
+                offset: new THREE.Vector3(0, 24000, 76000),
+                visibleRange: [36000, 180000]
+            },
+            {
+                title: "拉尼亚凯亚超星系团",
+                desc: "拉尼亚凯亚超星系团是包含我们所在区域的更大尺度结构。许多星系群和星系团呈丝状分布；它们并非像行星一样作为整体自转。",
+                data: "🌊 直径约 5.2亿光年　·　星系约 10万个　·　质量约为银河系的 10万倍",
+                target: worldPositions.laniakea,
+                offset: new THREE.Vector3(0, 110000, 350000),
+                visibleRange: [160000, 400000]
+            },
+            {
+                title: "可观测宇宙",
+                desc: "可观测宇宙是我们能够观测到的宇宙范围。球面仅表示观测视界，不是整个宇宙的实际边界；观测者位于自己的可观测宇宙中心。",
+                data: "🌠 直径约 930亿光年　·　宇宙年龄约 138亿年　·　星系数量估计超千亿个",
+                target: worldPositions.universe,
+                offset: new THREE.Vector3(0, 195000, 580000),
+                visibleRange: [380000, 3000000]
+            }
+        ];
+
+        let currentScaleIndex = 0, flightIndex = 0;
+        let motionPaused=false, motionSpeed=1, showLabels=true, showOrbits=true, showMarkers=true;
+        let lowQuality=window.innerWidth<=768, autoDemo=false, autoNext=0, coverOpen=true, ready=false, flightTween=null;
+        let lastFrame=performance.now(), lastDistance=0, lastZoomTime=0;
+        const labelEntries=[]; const labelVector=new THREE.Vector3();
+        const orbitObjects=[], markerObjects=[];
+        function addLabel(object,text,levels,offset=0){const el=document.createElement('div');el.className='obj-label';el.textContent=text;el.style.display='none';document.getElementById('labels').appendChild(el);labelEntries.push({object,el,levels,offset});}
+        function addOrbit(o){orbitObjects.push(o);o.userData.isOrbit=true;return o;}
+        function setMotionSpeed(value){motionSpeed=Number(value);}
+        function toggleMotion(){motionPaused=!motionPaused;document.getElementById('play-toggle').textContent=motionPaused?'▶ 播放':'⏸ 暂停';}
+        function toggleLabels(){showLabels=!showLabels;document.getElementById('labels-toggle').classList.toggle('active',showLabels);updateLabels();}
+        function toggleOrbits(){showOrbits=!showOrbits;document.getElementById('orbits-toggle').classList.toggle('active',showOrbits);applyToggles();}
+        function toggleMarkers(){showMarkers=!showMarkers;document.getElementById('markers-toggle').classList.toggle('active',showMarkers);applyToggles();}
+        function toggleQuality(){lowQuality=!lowQuality;applyQuality();}
+        function applyQuality(){renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,lowQuality?1:2));groups.forEach(g=>g.traverse(o=>{if(o.isPoints&&o.geometry.attributes.position){const n=o.geometry.attributes.position.count;o.geometry.setDrawRange(0,lowQuality?Math.max(1,Math.floor(n*.42)):n);}}));document.getElementById('quality-toggle').textContent=lowQuality?'画质：流畅':'画质：高清';}
+        function stopAuto(){autoDemo=false;document.getElementById('auto-toggle').textContent='▶ 自动演示';document.getElementById('auto-toggle').classList.remove('active');}
+        function toggleAuto(){if(autoDemo){stopAuto();return;}autoDemo=true;document.getElementById('auto-toggle').textContent='■ 停止演示';document.getElementById('auto-toggle').classList.add('active');zoomTo(0,true);}
+        function toggleFullscreen(){if(document.fullscreenElement){document.exitFullscreen?.().catch(()=>{});}else if(document.documentElement.requestFullscreen){document.documentElement.requestFullscreen().catch(()=>alert('当前浏览器不允许全屏，请尝试横屏。'));}else alert('当前浏览器不支持网页全屏，可使用横屏。');}
+        function previewScale(i){document.getElementById('scale-count').textContent=(Number(i)+1)+' / 8 '+scales[i].title;}
+        function selectScale(i){if(i>=0&&i<scales.length)zoomTo(i);}
+        function applyToggles(){orbitObjects.forEach(o=>{if(!showOrbits)o.visible=false;else if(o.material)o.visible=o.material.opacity>.01;});markerObjects.forEach(o=>{if(!showMarkers)o.visible=false;});}
+        function updateLabels(){const level=isFlying?flightIndex:currentScaleIndex;labelEntries.forEach(({object,el,levels,offset})=>{if(!showLabels||!levels.includes(level)||isFlying||!object.visible||!object.parent?.visible){el.style.display='none';return;}object.getWorldPosition(labelVector);labelVector.y+=offset;labelVector.project(camera);const visible=labelVector.z>=-1&&labelVector.z<=1&&Math.abs(labelVector.x)<.97&&Math.abs(labelVector.y)<.95;el.style.display=visible?'block':'none';if(visible){el.style.left=((labelVector.x+1)*50)+'%';el.style.top=((1-labelVector.y)*50)+'%';}});}
+
+        let isPanelCollapsed = false;
+        let isFlying = false;
+        let cameraMode = 'track'; // 'track' (锁定追踪) 或是 'static' (静态固定俯瞰)
+        
+        // 关键增量位移变量：用于在极其复杂的运动星系内部平稳控制 OrbitControls
+        let lastTargetPos = new THREE.Vector3().copy(worldPositions.earthMoon);
+
+        // --- 相机模式切换逻辑 (极客优化) ---
+        function setCameraMode(mode) {
+            cameraMode = mode;
+            document.getElementById('cam-track').classList.toggle('active', mode === 'track');
+            document.getElementById('cam-static').classList.toggle('active', mode === 'static');
+            
+            if (mode === 'track') {
+                // 瞬间将追踪捕捉点重置到当前的真实星体坐标，防止切换时发生镜头拉伸震荡
+                lastTargetPos.copy(scales[currentScaleIndex].target);
+            }
+        }
+
+        // --- 收起/展开面板切换 ---
+        function toggleInfoPanel(event) {
+            if(event) event.stopPropagation();
+            const panel = document.getElementById('info-panel');
+            const line1 = document.getElementById('line1');
+            const line2 = document.getElementById('line2');
+            
+            isPanelCollapsed = !isPanelCollapsed;
+            
+            if (isPanelCollapsed) {
+                panel.classList.add('collapsed');
+                line1.setAttribute('x1', '6'); line1.setAttribute('y1', '2');
+                line1.setAttribute('x2', '6'); line1.setAttribute('y2', '10');
+                line2.setAttribute('x1', '2'); line2.setAttribute('y1', '6');
+                line2.setAttribute('x2', '10'); line2.setAttribute('y2', '6');
+            } else {
+                panel.classList.remove('collapsed');
+                line1.setAttribute('x1', '2'); line1.setAttribute('y1', '2');
+                line1.setAttribute('x2', '10'); line1.setAttribute('y2', '10');
+                line2.setAttribute('x1', '10'); line2.setAttribute('y1', '2');
+                line2.setAttribute('x2', '2'); line2.setAttribute('y2', '10');
+            }
+        }
+
+        document.getElementById('info-panel').addEventListener('click', function(e) {
+            if (isPanelCollapsed) {
+                toggleInfoPanel(e);
+            }
+        });
+
+        // --- Three.js 初始化 ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        
+        let renderer;
+        try { renderer = new THREE.WebGLRenderer({ antialias: !lowQuality, logarithmicDepthBuffer: true }); } catch(e) { reportRuntimeError('浏览器无法启动 WebGL 3D，请尝试其他浏览器或电脑。'); throw e; }
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        function fittedFov(){return THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(Math.PI/8)/Math.min(1,innerWidth/innerHeight)));}
+        const camera = new THREE.PerspectiveCamera(fittedFov(), window.innerWidth / window.innerHeight, 0.1, 10000000);
+        
+        const initialTarget = worldPositions.earthMoon;
+        camera.position.copy(initialTarget).add(new THREE.Vector3(0, 12, 11));
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxDistance = 1300000;
+        controls.minDistance = 2;
+        controls.target.copy(initialTarget);
+
+        // 光照
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.45);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.5); // 调暗作为通用补光，避免地月系以外的光照物体(如太阳系小行星点)变全黑
+        dirLight.position.set(5, 3, 5);
+        scene.add(dirLight);
+
+        // --- 核心方法：动态生成发光粒子纹理 ---
+        function createParticleTexture(glow) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128;
+            canvas.height = 128;
+            const context = canvas.getContext('2d');
+            const center = 64;
+            const gradient = context.createRadialGradient(center, center, 0, center, center, center);
+            if(glow) {
+                gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+                gradient.addColorStop(0.2, 'rgba(200, 220, 255, 0.9)');
+                gradient.addColorStop(0.5, 'rgba(50, 100, 255, 0.3)');
+                gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            } else {
+                gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+                gradient.addColorStop(0.3, 'rgba(255, 255, 255, 0.8)');
+                gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            }
+            context.fillStyle = gradient;
+            context.fillRect(0, 0, 128, 128);
+            return new THREE.CanvasTexture(canvas);
+        }
+        const particleTexture = createParticleTexture(false);
+        const glowTexture = createParticleTexture(true);
+
+        // --- 经纬度坐标转贴图像素坐标（等距圆柱投影） ---
+        function latLonToXY(lon, lat, w, h) {
+            const x = (lon + 180) / 360 * w;
+            const y = (90 - lat) / 180 * h;
+            return [x, y];
+        }
+        function drawLandmass(ctx, points, w, h) {
+            ctx.beginPath();
+            points.forEach(([lon, lat], i) => {
+                const [x, y] = latLonToXY(lon, lat, w, h);
+                if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            });
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // --- 程序化生成地球贴图：简化大陆轮廓 + 海洋 + 极地冰盖 + 云层 ---
+        function createEarthTexture() {
+            const w = 1024, h = 512;
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            const ctx = canvas.getContext('2d');
+
+            // 海洋底色
+            const oceanGrad = ctx.createLinearGradient(0, 0, 0, h);
+            oceanGrad.addColorStop(0, '#1a4d8f');
+            oceanGrad.addColorStop(0.5, '#1f68c2');
+            oceanGrad.addColorStop(1, '#1a4d8f');
+            ctx.fillStyle = oceanGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            // 各大洲简化轮廓（经度,纬度）
+            const eurasia = [
+                [-9,43],[-9,36],[15,37],[28,41],[35,37],[50,30],[68,24],[80,8],[95,5],[105,10],
+                [122,31],[140,35],[150,45],[178,68],
+                [170,70],[140,73],[100,75],[60,70],[40,66],[30,70],[20,68],[5,60],[-5,50]
+            ];
+            const africa = [[-17,21],[10,37],[32,31],[43,12],[51,12],[45,-1],[40,-15],[35,-25],[20,-34],[12,-18],[9,4],[-6,5],[-17,15]];
+            const australia = [[113,-22],[122,-18],[130,-12],[136,-12],[142,-11],[145,-16],[153,-28],[150,-37],[143,-39],[137,-35],[131,-32],[118,-34],[113,-26]];
+            const namerica = [
+                [-165,65],[-155,58],[-130,55],[-125,49],[-117,32],[-105,20],[-97,16],[-90,18],
+                [-80,25],[-75,35],[-70,42],[-65,45],[-75,55],[-95,62],[-100,68],[-130,70],[-155,70]
+            ];
+            const samerica = [
+                [-77,8],[-80,0],[-81,-6],[-75,-15],[-71,-18],[-70,-30],[-73,-45],[-68,-55],
+                [-62,-45],[-58,-35],[-48,-25],[-35,-8],[-44,2],[-52,5],[-60,8],[-71,10]
+            ];
+            const greenland = [[-45,83],[-20,83],[-20,60],[-45,60],[-55,70]];
+
+            ctx.fillStyle = '#4a8f3c';
+            [eurasia, africa, australia, namerica, samerica].forEach(poly => drawLandmass(ctx, poly, w, h));
+
+            ctx.fillStyle = '#d8e8ec';
+            drawLandmass(ctx, greenland, w, h);
+
+            // 极地冰盖
+            ctx.fillStyle = '#eef6fa';
+            ctx.fillRect(0, 0, w, h * (90 - 75) / 180);
+            const southIceY = h * (90 - (-63)) / 180;
+            ctx.fillRect(0, southIceY, w, h - southIceY);
+
+            // 云层斑块（调淡、调小、调稀，避免糊住大陆轮廓）
+            ctx.globalAlpha = 0.12;
+            ctx.fillStyle = '#ffffff';
+            for (let i = 0; i < 22; i++) {
+                const cx = Math.random() * w;
+                const cy = Math.random() * h * 0.85 + h * 0.05;
+                const rx = 20 + Math.random() * 30;
+                const ry = 8 + Math.random() * 14;
+                ctx.beginPath();
+                ctx.ellipse(cx, cy, rx, ry, Math.random() * Math.PI, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        // --- 程序化生成月球贴图：月海(暗色玄武岩平原,居中于U≈0.5即正对地球一面) + 陨石坑 ---
+        function createMoonTexture() {
+            const w = 512, h = 256;
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#b8b4ae';
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.fillStyle = '#726d68';
+            const maria = [
+                { cx: 0.42, cy: 0.42, rx: 0.10, ry: 0.09 }, // 雨海
+                { cx: 0.52, cy: 0.40, rx: 0.06, ry: 0.06 }, // 澄海
+                { cx: 0.58, cy: 0.48, rx: 0.07, ry: 0.05 }, // 静海
+                { cx: 0.34, cy: 0.55, rx: 0.09, ry: 0.08 }, // 风暴洋
+                { cx: 0.50, cy: 0.62, rx: 0.06, ry: 0.05 }, // 云海
+                { cx: 0.63, cy: 0.60, rx: 0.05, ry: 0.045 } // 危海
+            ];
+            maria.forEach(m => {
+                ctx.beginPath();
+                ctx.ellipse(m.cx * w, m.cy * h, m.rx * w, m.ry * h, 0, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 陨石坑：全表面散布，简单光影模拟凹陷感
+            for (let i = 0; i < 220; i++) {
+                const cx = Math.random() * w;
+                const cy = Math.random() * h;
+                const r = 1.5 + Math.pow(Math.random(), 2.2) * 10;
+
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(60,58,55,0.5)';
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(cx - r * 0.25, cy - r * 0.25, r * 0.7, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(210,206,198,0.35)';
+                ctx.fill();
+            }
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        const groups = [];
+        let moonOrbitAngle = 0;
+        let markerPulseTime = 0;
+
+        // --- 各层级模型构建 ---
+
+        // 1. 地月系
+        function buildEarthMoon() {
+            const group = new THREE.Group();
+            group.position.copy(worldPositions.earthMoon);
+
+            // 与太阳系group使用同一个60°倾角，让地月系的局部"上"方向对齐黄道面法线，
+            // 这样地球的23.5°地轴倾角、月球的公转轨道平面，才是相对黄道面而言的，
+            // 而不是相对银道面——否则地轴倾角会算错基准方向
+            group.rotation.x = Math.PI / 3;
+
+            // 太阳方向光：太阳固定在太阳系group原点，地球固定在太阳系局部坐标(18,0,0)处，
+            // 由于地月系group跟太阳系共用同一个倾角，两者局部坐标系完全对齐，
+            // "地球指向太阳"这个方向换算成地月系自己的局部坐标，就是固定的局部-X方向，
+            // 不需要逐帧计算，直接挂在group底下让它跟着group的位置/朝向自动走即可
+            const sunLight = new THREE.DirectionalLight(0xfff4e0, 1.6);
+            sunLight.position.set(-30, 0, 0);
+            const sunLightTarget = new THREE.Object3D();
+            sunLightTarget.position.set(0, 0, 0);
+            group.add(sunLight);
+            group.add(sunLightTarget);
+            sunLight.target = sunLightTarget;
+            
+            // 地球：真实材质贴图（程序化生成的简化大陆纹理）
+            const earthGeo = new THREE.SphereGeometry(2, 48, 48);
+            const earthMat = new THREE.MeshPhongMaterial({ 
+                map: createEarthTexture(),
+                color: 0xffffff,
+                emissive: 0x0a2a5c,
+                emissiveIntensity: 0.25,
+                transparent: true,
+                opacity: 1,
+                depthWrite: false // 淡出时不写入深度缓冲，避免遮挡太阳系尺度里代表地球的小圆点
+            });
+            const earth = new THREE.Mesh(earthGeo, earthMat);
+            group.earthMesh = earth; addLabel(earth,"地球",[0],2.4); 
+
+            // 地轴倾角23.5°：用一个倾斜容器包住地球网格，容器固定倾斜，
+            // 地球只需照常绕自己的局部Y轴自转（animate里的逻辑完全不用改），
+            // 视觉上就会呈现出绕着倾斜轴旋转的效果
+            const earthTiltGroup = new THREE.Group();
+            earthTiltGroup.rotation.z = THREE.MathUtils.degToRad(23.5);
+            earthTiltGroup.add(earth);
+            const axisGeo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,-3.1,0),new THREE.Vector3(0,3.1,0)]);
+            const axis=new THREE.Line(axisGeo,new THREE.LineDashedMaterial({color:0xffdd88,dashSize:.23,gapSize:.13,transparent:true,opacity:0}));axis.computeLineDistances();earthTiltGroup.add(addOrbit(axis));
+            group.add(earthTiltGroup);
+            
+            // 月球：真实材质贴图（月海+陨石坑，纹理居中于U≈0.5，与潮汐锁定公式配套）
+            const moonGeo = new THREE.SphereGeometry(0.5, 32, 32);
+            const moonMat = new THREE.MeshStandardMaterial({ 
+                map: createMoonTexture(),
+                color: 0xffffff,
+                roughness: 0.9,
+                metalness: 0.0,
+                transparent: true,
+                opacity: 1,
+                depthWrite: false
+            });
+            const moon = new THREE.Mesh(moonGeo, moonMat);
+            moon.position.set(6, 0, 0); moon.rotation.y=-Math.PI;
+            
+            group.add(moon); addLabel(moon,'月球',[0],.8);
+            const moonOrbit=new THREE.Mesh(new THREE.RingGeometry(5.96,6.04,96),new THREE.MeshBasicMaterial({color:0xa7c8ed,side:THREE.DoubleSide,transparent:true,opacity:0,depthWrite:false}));moonOrbit.rotation.x=Math.PI/2;moonOrbit.material.userData.maxOpacity=.5;group.add(addOrbit(moonOrbit));
+            group.sunLight=sunLight;
+            
+            group.moon = moon; 
+            scene.add(group);
+            groups.push(group);
+        }
+
+        // 2. 太阳系
+        function buildSolarSystem() {
+            const group = new THREE.Group();
+            group.position.copy(worldPositions.solarSystem);
+
+            // 黄道面相对银道面约倾斜60°（历史遗留朝向，非物理必然），
+            // 整体倾斜这个group即可让所有行星轨道跟着一起斜，其余部分不受影响
+            group.rotation.x = Math.PI / 3;
+            
+            // 太阳
+            const sunMat = new THREE.MeshBasicMaterial({ 
+                color: 0xffcc00, 
+                transparent: true, 
+                opacity: 0 
+            });
+            const sun = new THREE.Mesh(new THREE.SphereGeometry(4, 32, 32), sunMat);
+            group.add(sun);
+
+            const planetColors = [0xaaaaaa, 0xffaa00, 0x1e90ff, 0xff4400, 0xffcc88, 0xffddaa, 0x00ffff, 0x0000ff];
+            const orbitRadii = [8, 12, 18, 24, 36, 48, 62, 75];
+            const planetSizes=[.48,.88,.94,.55,2.65,2.25,1.45,1.40];
+            const planetNames=['水星','金星','地球','火星','木星','土星','天王星','海王星'];
+            const orbitSpeeds=[.64,.47,.38,.29,.18,.12,.075,.055]; // visual speeds compressed, not real time
+            group.planets=[];addLabel(sun,'太阳',[1,2],4.5);
+            
+            orbitRadii.forEach((r, index) => {
+                const orbitGeo = new THREE.RingGeometry(r, r + 0.2, 64);
+                const orbitMat = new THREE.MeshBasicMaterial({ 
+                    color: 0xffffff, 
+                    side: THREE.DoubleSide, 
+                    transparent: true, 
+                    opacity: 0,
+                    depthWrite: false
+                });
+                const orbit = new THREE.Mesh(orbitGeo, orbitMat);
+                orbit.rotation.x = Math.PI / 2;
+                orbitMat.userData.maxOpacity=.42;group.add(addOrbit(orbit));
+
+                const pGeo = new THREE.SphereGeometry(planetSizes[index], 16, 16);
+                const pMat = new THREE.MeshPhongMaterial({
+                    color: planetColors[index],
+                    transparent: true,
+                    opacity: 0
+                });
+                const planet = new THREE.Mesh(pGeo, pMat);
+                
+                const angle = (index === 2) ? 0 : Math.random() * Math.PI * 2;
+                planet.position.set(Math.cos(angle)*r,0,-Math.sin(angle)*r);
+                group.add(planet); group.planets.push({planet,r,angle,speed:orbitSpeeds[index]});
+                addLabel(planet,planetNames[index],[1,2],planetSizes[index]+.5);
+                if(index===4){const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');['#dfb382','#aa7358','#ecd0a7','#c39672','#f0d9b7','#a66e52','#e4ba8d','#ba8469'].forEach((v,i)=>{x.fillStyle=v;x.fillRect(0,i*16,256,16);});pMat.map=new THREE.CanvasTexture(c);pMat.color.set(0xffffff);}
+                if(index===5){const ring=new THREE.Mesh(new THREE.RingGeometry(2.9,4.1,64),new THREE.MeshBasicMaterial({color:0xd8c29a,side:THREE.DoubleSide,transparent:true,opacity:0,depthWrite:false}));ring.rotation.x=Math.PI/2;ring.rotation.y=.3;ring.material.userData.maxOpacity=.8;planet.add(ring);}
+
+                if (index === 2) {
+                    group.earthMesh = planet; 
+
+                    // 地球轨道定位高亮环，颜色与地月系里的真实地球保持一致的蓝色
+                    const earthMarkGeo = new THREE.RingGeometry(1.6, 1.9, 32);
+                    const earthMarkMat = new THREE.MeshBasicMaterial({
+                        color: 0x1e90ff,
+                        side: THREE.DoubleSide,
+                        transparent: true,
+                        opacity: 0,
+                        blending: THREE.AdditiveBlending,
+                        depthWrite: false
+                    });
+                    const earthMarker = new THREE.Mesh(earthMarkGeo, earthMarkMat);
+                    earthMarker.position.copy(planet.position);
+                    earthMarker.rotation.x = Math.PI / 2;
+                    group.add(earthMarker);
+                    group.earthMarker = earthMarker; markerObjects.push(earthMarker);
+                }
+            });
+
+            // 柯伊伯带：海王星轨道(75)外侧一圈稀疏的冰质小天体带，
+            // 直接作为太阳系group的一部分，天然共用同一套显隐/缩放联动逻辑，
+            // 不需要额外的嵌套追踪，因为它本来就是以太阳为中心的太阳系结构
+            const asteroidCount=850, asteroidPos=new Float32Array(asteroidCount*3);
+            for(let i=0;i<asteroidCount;i++){const a=Math.random()*Math.PI*2,r=27+Math.random()*5;asteroidPos.set([Math.cos(a)*r,(Math.random()-.5)*1.5,Math.sin(a)*r],i*3);}
+            const ag=new THREE.BufferGeometry();ag.setAttribute('position',new THREE.BufferAttribute(asteroidPos,3));const am=new THREE.PointsMaterial({size:.5,color:0xbda786,map:particleTexture,transparent:true,opacity:0,depthWrite:false});am.userData.maxOpacity=.8;const ast=new THREE.Points(ag,am);group.add(ast);
+            const anchor=new THREE.Object3D();anchor.position.set(-30,0,0);group.add(anchor);addLabel(anchor,'小行星带',[1],2);
+            // 独立缩放太阳、八大行星、轨道、小行星带和地球定位环；柯伊伯带保持原尺寸。
+            const innerSystem = new THREE.Group();
+            group.children.slice().forEach(child => innerSystem.add(child));
+            group.add(innerSystem);
+            group.innerSystem = innerSystem;
+            const ka=new THREE.Object3D();ka.position.set(-108,0,0);group.add(ka);addLabel(ka,'柯伊伯带',[2],8);
+            const kuiperCount = 2200;
+            const kuiperGeo = new THREE.BufferGeometry();
+            const kuiperPos = new Float32Array(kuiperCount * 3);
+            const kuiperColors = new Float32Array(kuiperCount * 3);
+            const kuiperColorBase = new THREE.Color(0x9fb8cc); // 冰质天体的清冷蓝灰色
+
+            for (let i = 0; i < kuiperCount; i++) {
+                const r = 82 + Math.random() * 47; // 半径150-220，环带宽度模拟真实柯伊伯带的厚度
+                const theta = Math.random() * Math.PI * 2;
+                const yScatter = (Math.random() - 0.5) * 14; // 带一点垂直方向的弥散，不是薄薄一条线
+
+                kuiperPos[i * 3] = Math.cos(theta) * r;
+                kuiperPos[i * 3 + 1] = yScatter;
+                kuiperPos[i * 3 + 2] = Math.sin(theta) * r;
+
+                const c = kuiperColorBase.clone().lerp(new THREE.Color(0xffffff), Math.random() * 0.35);
+                kuiperColors[i * 3] = c.r;
+                kuiperColors[i * 3 + 1] = c.g;
+                kuiperColors[i * 3 + 2] = c.b;
+            }
+
+            kuiperGeo.setAttribute('position', new THREE.BufferAttribute(kuiperPos, 3));
+            kuiperGeo.setAttribute('color', new THREE.BufferAttribute(kuiperColors, 3));
+
+            const kuiperMat = new THREE.PointsMaterial({
+                size: 1.4,
+                map: particleTexture, // 锐利点纹理，呼应"无数颗小天体"而非发光气体云的质感
+                vertexColors: true,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                transparent: true,
+                opacity: 0
+            });
+            kuiperMat.userData = { maxOpacity: 0.75 }; // 亮度略收敛，不与行星/太阳本体抢视觉重心
+
+            const kuiperPoints=new THREE.Points(kuiperGeo,kuiperMat);kuiperPoints.userData.isKuiper=true;group.add(kuiperPoints);
+
+            scene.add(group);
+            groups.push(group);
+        }
+
+        // 3. 银河系 (简化写法：逆时针卷曲的旋臂 + 顺时针自转，呈现自然拖拽流线感)
+        function buildMilkyWay() {
+            const group = new THREE.Group();
+            group.position.copy(worldPositions.milkyWay);
+
+            const particleCount = 20000;
+            const geo = new THREE.BufferGeometry();
+            const pos = new Float32Array(particleCount * 3);
+            const colors = new Float32Array(particleCount * 3);
+            const colorCenter = new THREE.Color(0xffffee);
+            const colorEdge = new THREE.Color(0x6fb3ff);
+
+            for (let i = 0; i < particleCount; i++) {
+                const dist = Math.random() * 1052 + 26; // 整体放大约2.63倍，让银河系相对太阳系的落差更明显
+                const armOffset = (i % 4) * (Math.PI / 2);
+
+                // 曲率系数按同等比例缩小，保持旋臂缠绕的角度形状不变，只是空间尺寸放大
+                // 曲率系数为负值，旋臂呈逆时针方向卷曲；配合银河系示意(rotation.y递减)自转，
+                // 旋臂尖端会自然向后拖拽，呈现更自然的拖拽流线感
+                const theta = -dist * 0.0057 + armOffset;
+
+                const scatter = (Math.random() - 0.5) * 158 * (1 - dist / 1315);
+                const yScatter = (Math.random() - 0.5) * 53 * (1 - dist / 1315);
+
+                const x = Math.cos(theta) * dist + scatter;
+                const z = Math.sin(theta) * dist + scatter;
+                const y = yScatter;
+
+                pos[i * 3] = x;
+                pos[i * 3 + 1] = y;
+                pos[i * 3 + 2] = z;
+
+                const mixRatio = dist / 1052;
+                const mixedColor = colorCenter.clone().lerp(colorEdge, mixRatio);
+                colors[i * 3] = mixedColor.r;
+                colors[i * 3 + 1] = mixedColor.g;
+                colors[i * 3 + 2] = mixedColor.b;
+            }
+
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            const mat = new THREE.PointsMaterial({
+                size: 11,
+                map: glowTexture,
+                vertexColors: true,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                transparent: true,
+                opacity: 0
+            });
+
+            const points = new THREE.Points(geo, mat);
+            group.add(points);
+            const barN=3800, bp=new Float32Array(barN*3), bc=new Float32Array(barN*3);
+            for(let i=0;i<barN;i++){let a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random());let core=Math.random()<.34;let x=Math.cos(a)*r*(core?135:350),z=Math.sin(a)*r*(core?115:72);bp.set([x,(Math.random()-.5)*(core?90:45),z],i*3);bc.set([1,.78+Math.random()*.18,.45+Math.random()*.35],i*3);}
+            const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.BufferAttribute(bp,3));bg.setAttribute('color',new THREE.BufferAttribute(bc,3));const bm=new THREE.PointsMaterial({size:13,map:glowTexture,vertexColors:true,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});group.add(new THREE.Points(bg,bm));
+            const center=new THREE.Object3D();group.add(center);addLabel(center,'银心',[3],110);
+            // 太阳系定位标记环：太阳系位于猎户支臂附近一角，而非银心，
+            // 沿用与本项目其余部分一致的嵌套追踪系统(syncNestingWorldPositions)，
+            // 让太阳系/地月系继续正确地"挂"在这条旋臂上、跟着银河系一起自转
+            const sunDist = 790;
+            const sunTheta = -sunDist * 0.0057; // armOffset=0，对应第1条旋臂
+            const sunLocalX = Math.cos(sunTheta) * sunDist;
+            const sunLocalZ = Math.sin(sunTheta) * sunDist;
+
+            const sunMarkGeo = new THREE.RingGeometry(37, 45, 32);
+            const sunMarkMat = new THREE.MeshBasicMaterial({
+                color: 0xffaa00,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            const sunMarker = new THREE.Mesh(sunMarkGeo, sunMarkMat);
+            sunMarker.position.set(sunLocalX, 0, sunLocalZ);
+            sunMarker.rotation.x = Math.PI / 2;
+            group.add(sunMarker);
+            group.sunMarker = sunMarker;markerObjects.push(sunMarker);addLabel(sunMarker,"太阳系",[3],55);
+
+            scene.add(group);
+            groups.push(group);
+        }
+
+        // 4. 本星系群
+        function buildLocalGroup() {
+            const group = new THREE.Group();
+            group.position.copy(worldPositions.localGroup);
+
+            const count = 120;
+            const geo = new THREE.BufferGeometry();
+            const pos = new Float32Array(count * 3);
+            
+            // 银河系在本星系群中的真实位置：直接用两个锚点相减算出精确相对偏移，
+            // 而不是手写一个容易在调整锚点/整体缩放时忘记同步的固定坐标
+            const mwLocalPos = worldPositions.milkyWay.clone().sub(worldPositions.localGroup);
+
+            for (let i = 0; i < count; i++) {
+                if(i === 0) {
+                    pos[0] = -2500;
+                    pos[1] = 800;
+                    pos[2] = 1900;
+                } else {
+                    const u = Math.random();
+                    const v = Math.random();
+                    const theta = u * 2.0 * Math.PI;
+                    const phi = Math.acos(2.0 * v - 1.0);
+                    const r = Math.cbrt(Math.random()) * 6000; 
+
+                    pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+                    pos[i * 3 + 1] = (r * Math.sin(phi) * Math.sin(theta)) * 0.3;
+                    pos[i * 3 + 2] = r * Math.cos(phi);
+                }
+            }
+
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            const mat = new THREE.PointsMaterial({
+                size: 100,
+                color: 0xaaccff,
+                map: glowTexture,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                transparent: true,
+                opacity: 0
+            });
+            group.add(new THREE.Points(geo, mat));
+            function galaxy(name,position,r,tilt,color){const g=new THREE.Group();g.position.copy(position);g.rotation.set(tilt,0,.28);const n=1800,arr=new Float32Array(n*3);for(let i=0;i<n;i++){const d=Math.pow(Math.random(),.85)*r;const t=-d/r*5.5+(i%2)*Math.PI+(Math.random()-.5)*.65;arr.set([Math.cos(t)*d,(Math.random()-.5)*r*.12,Math.sin(t)*d],i*3);}const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.BufferAttribute(arr,3));const gm=new THREE.PointsMaterial({size:r*.055,map:glowTexture,color,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});g.add(new THREE.Points(gg,gm));group.add(g);addLabel(g,name,[4],r*.45);}
+            galaxy('仙女座星系',new THREE.Vector3(3100,350,-2100),1150,.55,0xffd6b0);
+            galaxy('三角座星系',new THREE.Vector3(4400,-350,1350),530,-.65,0xa5d3ff);
+            addLabel(group,'本星系群',[4],2800);
+            // 银河系在星系群中的蓝色全息定位环
+            const mwMarkGeo = new THREE.RingGeometry(360, 420, 64);
+            const mwMarkMat = new THREE.MeshBasicMaterial({
+                color: 0x3399ff,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            const mwMarker = new THREE.Mesh(mwMarkGeo, mwMarkMat);
+            mwMarker.position.copy(mwLocalPos);
+            mwMarker.rotation.x = Math.PI / 2; 
+            group.add(mwMarker);
+            group.mwMarker = mwMarker;markerObjects.push(mwMarker);addLabel(mwMarker,"银河系",[4],480);
+
+            scene.add(group);
+            groups.push(group);
+        }
+
+        // 5. 室女座超星系团
+        function buildSupercluster() {
+            const group = new THREE.Group();
+            group.position.copy(worldPositions.supercluster);
+
+            const count = 35000; 
+            const geo = new THREE.BufferGeometry();
+            const pos = new Float32Array(count * 3);
+            const colors = new Float32Array(count * 3);
+
+            const clusters = [];
+            const clusterColors = [
+                new THREE.Color(0xff9999), 
+                new THREE.Color(0x99ccff), 
+                new THREE.Color(0xffcc99), 
+                new THREE.Color(0xcc99ff), 
+                new THREE.Color(0xff99ff), 
+                new THREE.Color(0x99ffcc), 
+                new THREE.Color(0xffffaa)  
+            ];
+            
+            clusters.push({
+                center: worldPositions.localGroup.clone().sub(worldPositions.supercluster),
+                color: new THREE.Color(0x99ccff)
+            });
+
+            for (let i = 1; i < 30; i++) {
+                clusters.push({
+                    center: new THREE.Vector3(
+                        (Math.random() - 0.5) * 44000,
+                        (Math.random() - 0.5) * 24000,
+                        (Math.random() - 0.5) * 44000
+                    ),
+                    color: clusterColors[i % clusterColors.length]
+                });
+            }
+
+            for (let i = 0; i < count; i++) {
+                let x, y, z;
+                let particleColor;
+
+                if (Math.random() < 0.75) {
+                    const cluster = clusters[Math.floor(Math.random() * clusters.length)];
+                    const radius = Math.pow(Math.random(), 3) * 3600; 
+                    const theta = Math.random() * Math.PI * 2;
+                    const phi = Math.acos((Math.random() * 2) - 1);
+
+                    x = cluster.center.x + radius * Math.sin(phi) * Math.cos(theta);
+                    y = cluster.center.y + radius * Math.sin(phi) * Math.sin(theta);
+                    z = cluster.center.z + radius * Math.cos(phi);
+                    particleColor = cluster.color.clone();
+                } else {
+                    const c1 = clusters[Math.floor(Math.random() * clusters.length)];
+                    const c2 = clusters[Math.floor(Math.random() * clusters.length)];
+                    
+                    const t = Math.random(); 
+                    const noise = 3000;
+                    const driftX = (Math.random() - 0.5) * noise;
+                    const driftY = (Math.random() - 0.5) * noise;
+                    const driftZ = (Math.random() - 0.5) * noise;
+
+                    x = THREE.MathUtils.lerp(c1.center.x, c2.center.x, t) + driftX;
+                    y = THREE.MathUtils.lerp(c1.center.y, c2.center.y, t) + driftY;
+                    z = THREE.MathUtils.lerp(c1.center.z, c2.center.z, t) + driftZ;
+                    
+                    particleColor = c1.color.clone().lerp(c2.color, t);
+                }
+
+                pos[i * 3] = x;
+                pos[i * 3 + 1] = y;
+                pos[i * 3 + 2] = z;
+
+                colors[i * 3] = particleColor.r;
+                colors[i * 3 + 1] = particleColor.g;
+                colors[i * 3 + 2] = particleColor.b;
+            }
+
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            const mat = new THREE.PointsMaterial({
+                size: 220, 
+                map: glowTexture,
+                vertexColors: true,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                transparent: true,
+                opacity: 0
+            });
+
+            group.add(new THREE.Points(geo, mat));
+            const vm=new THREE.Mesh(new THREE.RingGeometry(1200,1500,48),new THREE.MeshBasicMaterial({color:0x66ccff,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false}));vm.rotation.x=Math.PI/2;vm.position.copy(worldPositions.localGroup).sub(worldPositions.supercluster);group.add(vm);group.localMarker=vm;markerObjects.push(vm);addLabel(vm,'本星系群',[5],1700);
+            scene.add(group);
+            groups.push(group);
+        }
+
+        // 6. 拉尼亚凯亚超星系团 (Laniakea) - 室女座超星系团只是其中一条延展的"羽毛"
+        function buildLaniakea() {
+            const group = new THREE.Group();
+            group.position.copy(worldPositions.laniakea);
+
+            const count = 21000;
+            const geo = new THREE.BufferGeometry();
+            const pos = new Float32Array(count * 3);
+            const colors = new Float32Array(count * 3);
+
+            // 拉尼亚凯亚三大叶瓣的重心方向：室女座超星系团(我们所在)、长蛇-半人马座超星系团(含巨引源)、孔雀-印第安超星系团
+            const lobes = [
+                { center: new THREE.Vector3(0, 0, 0), color: new THREE.Color(0x77bbff) },
+                { center: new THREE.Vector3(-96000, 28000, 64000), color: new THREE.Color(0xff9966) },
+                { center: new THREE.Vector3(84000, -32000, -92000), color: new THREE.Color(0x99ffcc) }
+            ];
+
+            // 在三大叶瓣周围散布次级星系团"结点"，结点之间用引力丝桥接，才能勾勒出真正的宇宙网结构
+            // （而不是单纯从3个中心向外辐射的云雾）
+            const nodes = [];
+            lobes.forEach((lobe, li) => {
+                const nodeCountForLobe = li === 0 ? 6 : 9; // 室女座已用标记环单独强调，结点少放一些
+                for (let n = 0; n < nodeCountForLobe; n++) {
+                    const theta = Math.random() * Math.PI * 2;
+                    const phi = Math.acos(Math.random() * 2 - 1);
+                    const r = Math.pow(Math.random(), 0.7) * 68000;
+                    nodes.push({
+                        center: lobe.center.clone().add(new THREE.Vector3(
+                            r * Math.sin(phi) * Math.cos(theta),
+                            r * Math.sin(phi) * Math.sin(theta) * 0.5,
+                            r * Math.cos(phi)
+                        )),
+                        color: lobe.color
+                    });
+                }
+            });
+
+            for (let i = 0; i < count; i++) {
+                let x, y, z, particleColor;
+
+                if (Math.random() < 0.55) {
+                    // 星系团结点本体：密集聚集成团
+                    const node = nodes[Math.floor(Math.random() * nodes.length)];
+                    const radius = Math.pow(Math.random(), 3) * 11000;
+                    const theta = Math.random() * Math.PI * 2;
+                    const phi = Math.acos(Math.random() * 2 - 1);
+
+                    x = node.center.x + radius * Math.sin(phi) * Math.cos(theta);
+                    y = node.center.y + radius * Math.sin(phi) * Math.sin(theta);
+                    z = node.center.z + radius * Math.cos(phi);
+                    particleColor = node.color.clone();
+                } else {
+                    // 连结相邻结点的引力丝状纤维 (filament bridges)：真正勾勒出宇宙网的关键
+                    const n1 = nodes[Math.floor(Math.random() * nodes.length)];
+                    const n2 = nodes[Math.floor(Math.random() * nodes.length)];
+
+                    const t = Math.random();
+                    const noise = 9000;
+                    const driftX = (Math.random() - 0.5) * noise;
+                    const driftY = (Math.random() - 0.5) * noise * 0.6;
+                    const driftZ = (Math.random() - 0.5) * noise;
+
+                    x = THREE.MathUtils.lerp(n1.center.x, n2.center.x, t) + driftX;
+                    y = THREE.MathUtils.lerp(n1.center.y, n2.center.y, t) + driftY;
+                    z = THREE.MathUtils.lerp(n1.center.z, n2.center.z, t) + driftZ;
+
+                    particleColor = n1.color.clone().lerp(n2.color, t);
+                }
+
+                pos[i * 3] = x;
+                pos[i * 3 + 1] = y;
+                pos[i * 3 + 2] = z;
+
+                colors[i * 3] = particleColor.r;
+                colors[i * 3 + 1] = particleColor.g;
+                colors[i * 3 + 2] = particleColor.b;
+            }
+
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            const mat = new THREE.PointsMaterial({
+                size: 260,
+                map: glowTexture,
+                vertexColors: true,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                transparent: true,
+                opacity: 0
+            });
+
+            group.add(new THREE.Points(geo, mat));
+
+            // 室女座超星系团（银河系与地球所在）高亮定位环
+            const virgoMarkGeo = new THREE.RingGeometry(6400, 7400, 64);
+            const virgoMarkMat = new THREE.MeshBasicMaterial({
+                color: 0x66ccff,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            const virgoMarker = new THREE.Mesh(virgoMarkGeo, virgoMarkMat);
+            virgoMarker.position.copy(lobes[0].center);
+            virgoMarker.rotation.x = Math.PI / 2;
+            group.add(virgoMarker);
+            group.virgoMarker = virgoMarker;markerObjects.push(virgoMarker);addLabel(virgoMarker,"室女座超星系团",[6],8500);
+
+            scene.add(group);
+            groups.push(group);
+        }
+
+        // 7. 可观测宇宙
+        function buildUniverse() {
+            const group = new THREE.Group();
+            group.position.copy(worldPositions.universe);
+            
+            // 1. 视界大球体边界线
+            const sphereRadius = 220000;
+            const boundaryGeo = new THREE.SphereGeometry(sphereRadius, 32, 24);
+            const boundaryMat = new THREE.MeshBasicMaterial({
+                color: 0x5a2ab3,
+                wireframe: true,
+                transparent: true,
+                opacity: 0,
+                depthWrite: false
+            });
+            boundaryMat.userData = { maxOpacity: 0.15 }; 
+            
+            const boundaryMesh = new THREE.Mesh(boundaryGeo, boundaryMat);
+            group.add(boundaryMesh);
+            const observer=new THREE.Mesh(new THREE.RingGeometry(5500,7200,64),new THREE.MeshBasicMaterial({color:0xffdd88,side:THREE.DoubleSide,transparent:true,opacity:0,depthWrite:false}));observer.rotation.x=Math.PI/2;group.add(observer);group.observerMarker=observer;markerObjects.push(observer);addLabel(observer,'观测者位置（视界中心）',[7],9500);
+
+            // 2. 宇宙网核心结构
+            const superClustersCount = 45;
+            const uniClusters = [];
+            const themeColors = [
+                new THREE.Color(0xff00bb), 
+                new THREE.Color(0x00ffff), 
+                new THREE.Color(0x9a4bfa), 
+                new THREE.Color(0xffbb00)  
+            ];
+
+            uniClusters.push({
+                center: new THREE.Vector3(30000, 10000, -20000),
+                color: new THREE.Color(0x9a4bfa)
+            });
+
+            for (let i = 1; i < superClustersCount; i++) {
+                const u = Math.random();
+                const v = Math.random();
+                const theta = u * 2.0 * Math.PI;
+                const phi = Math.acos(2.0 * v - 1.0);
+                const r = Math.cbrt(Math.random()) * (sphereRadius * 0.82); 
+
+                uniClusters.push({
+                    center: new THREE.Vector3(
+                        r * Math.sin(phi) * Math.cos(theta),
+                        r * Math.sin(phi) * Math.sin(theta),
+                        r * Math.cos(phi)
+                    ),
+                    color: themeColors[i % themeColors.length]
+                });
+            }
+
+            const particleCount = 28000;
+            const geo = new THREE.BufferGeometry();
+            const pos = new Float32Array(particleCount * 3);
+            const colors = new Float32Array(particleCount * 3);
+
+            for (let i = 0; i < particleCount; i++) {
+                let x, y, z;
+                let particleColor;
+
+                if (Math.random() < 0.85) {
+                    const cluster = uniClusters[Math.floor(Math.random() * uniClusters.length)];
+                    const clusterRadius = Math.pow(Math.random(), 3) * 13000 + 800;
+                    
+                    const theta = Math.random() * Math.PI * 2;
+                    const phi = Math.acos((Math.random() * 2) - 1);
+
+                    x = cluster.center.x + clusterRadius * Math.sin(phi) * Math.cos(theta);
+                    y = cluster.center.y + clusterRadius * Math.sin(phi) * Math.sin(theta);
+                    z = cluster.center.z + clusterRadius * Math.cos(phi);
+                    particleColor = cluster.color.clone();
+                } else {
+                    const u = Math.random();
+                    const v = Math.random();
+                    const theta = u * 2.0 * Math.PI;
+                    const phi = Math.acos(2.0 * v - 1.0);
+                    const r = Math.cbrt(Math.random()) * (sphereRadius * 0.95);
+
+                    x = r * Math.sin(phi) * Math.cos(theta);
+                    y = r * Math.sin(phi) * Math.sin(theta);
+                    z = r * Math.cos(phi);
+                    particleColor = new THREE.Color(0x3a2070); 
+                }
+
+                pos[i * 3] = x;
+                pos[i * 3 + 1] = y;
+                pos[i * 3 + 2] = z;
+
+                colors[i * 3] = particleColor.r;
+                colors[i * 3 + 1] = particleColor.g;
+                colors[i * 3 + 2] = particleColor.b;
+            }
+
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            const mat = new THREE.PointsMaterial({
+                size: 460, 
+                map: glowTexture,
+                vertexColors: true,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                transparent: true,
+                opacity: 0
+            });
+
+            group.add(new THREE.Points(geo, mat));
+            scene.add(group);
+            groups.push(group);
+        }
+
+        // --- 核心：嵌套世界坐标动态逆矩阵投影算法 ---
+        function syncNestingWorldPositions() {
+            // 1. 实时获取旋转中银河系上“太阳系标记环”的最新世界坐标
+            if (groups[2] && groups[2].sunMarker) {
+                groups[2].updateMatrixWorld(true);
+                groups[2].sunMarker.getWorldPosition(worldPositions.solarSystem);
+                
+                if (groups[1]) {
+                    groups[1].position.copy(worldPositions.solarSystem);
+                }
+            }
+
+            // 2. 实时获取公转中太阳系内“地球”的世界坐标
+            if (groups[1] && groups[1].earthMesh) {
+                groups[1].updateMatrixWorld(true);
+                groups[1].earthMesh.getWorldPosition(worldPositions.earthMoon);
+
+                if (groups[0]) {
+                    groups[0].position.copy(worldPositions.earthMoon);
+                }
+            }
+        }
+
+        // --- 层级、渐变、镜头与界面 ---
+        const levelOpacity=[[1,.0,.48,0,0,0,0],[0,1,.48,0,0,0,0],[0,1,.4,0,0,0,0],[0,.08,1,0,0,0,0],[0,0,.62,1,0,0,0],[0,0,0,.12,1,0,0],[0,0,0,0,.22,1,0],[0,0,0,0,0,.12,1]];
+        const levelDistances=scales.map(x=>x.offset.length());
+        const markerLevels=new Map();
+        function updateOpacities(dt, instant=false){
+            const level=isFlying?flightIndex:currentScaleIndex, targets=levelOpacity[level];
+            const mix=instant?1:1-Math.exp(-dt*4.2);
+            groups.forEach((g,i)=>{
+                if(g.currentOpacity===undefined)g.currentOpacity=0;
+                g.currentOpacity+=(targets[i]-g.currentOpacity)*mix;
+                g.visible=g.currentOpacity>.008 || targets[i]>.008;
+                if(i===1){
+                    if(g.currentScale===undefined)g.currentScale=1;
+                    g.currentScale+=((level<=2?1:.12)-g.currentScale)*mix;
+                    g.scale.setScalar(g.currentScale);
+                    const innerTarget=level===2?.65:1;
+                    const innerScale=g.innerSystem.scale.x;
+                    g.innerSystem.scale.setScalar(innerScale+(innerTarget-innerScale)*mix);
+                }
+                if(!g.visible)return;
+                g.traverse(o=>{if(!o.material)return;const m=o.material;const limit=m.userData.maxOpacity??1;m.opacity=g.currentOpacity*limit*(o.userData.isKuiper&&level===1?.24:1);o.visible=m.opacity>.008;
+                  if(o.userData.isOrbit&&!showOrbits)o.visible=false;
+                  if(markerObjects.includes(o)){o.visible=showMarkers&&(markerLevels.get(o)??[]).includes(level);m.opacity=g.currentOpacity*(.78+Math.sin(markerPulseTime*3)*.15);}
+                  if(o.isMesh&&!o.userData.isOrbit&&!markerObjects.includes(o)&&i<=1){m.depthWrite=m.opacity>.9;}
+                });
+            });
+        }
+        const hierarchy=['地月系','太阳系（含柯伊伯带）','银河系','本星系群','室女座超星系团','拉尼亚凯亚超星系团','可观测宇宙'];
+        function updateUI(index){
+          document.querySelectorAll('.controls button').forEach(btn=>btn.classList.toggle('active',btn.id===`btn-${index}`));
+          const b=document.getElementById(`btn-${index}`); if(b)b.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});
+          document.getElementById('info-title').textContent=scales[index].title;
+          document.getElementById('info-data').textContent=scales[index].data;
+          document.getElementById('info-desc').textContent=scales[index].desc;
+          document.getElementById('scale-slider').value=index;previewScale(index);
+          document.getElementById('prev-stage').disabled=index===0;document.getElementById('next-stage').disabled=index===7;
+          const h=index<=1?index:index-1;document.getElementById('relation').innerHTML=hierarchy.map((v,i)=>i===h?'<b>'+v+'</b>':v).join(' → ');
+        }
+        function zoomTo(index,automatic=false){
+          if(!ready||index<0||index>7)return;
+          if(!automatic)stopAuto();if(flightTween)flightTween.kill();
+          isFlying=true;flightIndex=index;currentScaleIndex=index;controls.enabled=false;updateUI(index);
+          syncNestingWorldPositions();const startCam=camera.position.clone(),startTarget=controls.target.clone();const state={p:0};
+          flightTween=gsap.to(state,{p:1,duration:2.5,ease:'power2.inOut',onUpdate:()=>{syncNestingWorldPositions();const center=scales[index].target;camera.position.lerpVectors(startCam,center.clone().add(scales[index].offset),state.p);controls.target.lerpVectors(startTarget,center,state.p);},onComplete:()=>{isFlying=false;flightTween=null;controls.enabled=true;lastTargetPos.copy(scales[index].target);lastDistance=camera.position.distanceTo(controls.target);lastZoomTime=performance.now();autoNext=performance.now()+8000;}});
+          if(coverOpen)flightTween.pause();
+        }
+        function detectZoom(now){
+          const d=camera.position.distanceTo(controls.target), old=lastDistance;lastDistance=d;
+          if(isFlying||autoDemo||now-lastZoomTime<700||!old||Math.abs(d-old)<old*.001)return;
+          const i=currentScaleIndex;
+          if(d>old&&i<7&&d>Math.sqrt(levelDistances[i]*levelDistances[i+1])*1.04){lastZoomTime=now;zoomTo(i+1);}
+          else if(d<old&&i>0&&d<Math.sqrt(levelDistances[i]*levelDistances[i-1])*.96){lastZoomTime=now;zoomTo(i-1);}
+        }
+
+        // --- 初始化 & 动画主循环 ---
+        function init(){
+          try {
+            buildEarthMoon();buildSolarSystem();buildMilkyWay();buildLocalGroup();buildSupercluster();buildLaniakea();buildUniverse();
+            markerLevels.set(groups[1].earthMarker,[1,2]);markerLevels.set(groups[2].sunMarker,[3]);markerLevels.set(groups[3].mwMarker,[4]);markerLevels.set(groups[4].localMarker,[5]);markerLevels.set(groups[5].virgoMarker,[6]);markerLevels.set(groups[6].observerMarker,[7]);
+            syncNestingWorldPositions();camera.position.copy(scales[0].target).add(scales[0].offset);controls.target.copy(scales[0].target);lastTargetPos.copy(scales[0].target);lastDistance=camera.position.distanceTo(controls.target);
+            applyQuality();updateUI(0);updateOpacities(1,true);controls.update();ready=true;window.universeReady=true;
+            document.getElementById('loading').style.display='none';
+            window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.fov=fittedFov();camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+            if(innerWidth<=768 || innerHeight<=520)toggleInfoPanel();
+            animate();
+          }catch(e){reportRuntimeError('3D模型初始化失败，请尝试刷新或更换浏览器。');console.error(e);}
+        }
+        function animate(now=performance.now()){
+          requestAnimationFrame(animate);
+          const dt=Math.min(.05,Math.max(0,(now-lastFrame)/1000));lastFrame=now;
+          if(coverOpen||document.hidden)return;
+          const step=motionPaused?0:dt*motionSpeed;markerPulseTime+=step;
+          const em=groups[0], ss=groups[1];
+          em.earthMesh.rotation.y+=step*2.184;moonOrbitAngle-=step*.08;
+          em.moon.position.set(Math.cos(moonOrbitAngle)*6,0,Math.sin(moonOrbitAngle)*6);
+          em.moon.rotation.y=-moonOrbitAngle-Math.PI;
+          ss.planets.forEach(p=>{p.angle+=step*p.speed;p.planet.position.set(Math.cos(p.angle)*p.r,0,-Math.sin(p.angle)*p.r);});
+          ss.earthMarker.position.copy(ss.earthMesh.position);
+          // 地月系局部轴向与黄道面保持一致，照明方向随地球绕太阳的位置变化。
+          em.sunLight.position.copy(ss.earthMesh.position).multiplyScalar(-1.7);
+          groups[2].rotation.y-=step*.021; // 恢复原版旋转方向，使旋臂呈拖尾状；简化图案旋转
+          updateOpacities(dt);syncNestingWorldPositions();
+          if(!isFlying){const target=scales[currentScaleIndex].target;if(cameraMode==='track'){const delta=target.clone().sub(lastTargetPos);camera.position.add(delta);controls.target.add(delta);}lastTargetPos.copy(target);}
+          controls.update();detectZoom(now);updateLabels();renderer.render(scene,camera);
+          if(autoDemo&&!isFlying&&now>=autoNext){if(currentScaleIndex<7)zoomTo(currentScaleIndex+1,true);else stopAuto();}
+        }
+
+        // --- 封面页 / 使用说明 的开关 ---
+        function openCover() {
+            const c = document.getElementById('cover');
+            coverOpen=true;stopAuto();if(flightTween)flightTween.pause();
+            c.style.display = 'flex';
+            const sc = c.querySelector('.cover-scroll');
+            if (sc) sc.scrollTop = 0;
+            requestAnimationFrame(() => c.classList.remove('hide'));
+        }
+        function closeCover() {
+            const c = document.getElementById('cover');
+            if(!window.universeReady){reportRuntimeError('3D组件尚未成功启动，请检查网络或浏览器后刷新。');return;}
+            coverOpen=false;lastFrame=performance.now();if(flightTween)flightTween.resume();
+            c.classList.add('hide');
+            setTimeout(() => {
+                if (c.classList.contains('hide')) c.style.display = 'none';
+            }, 650);
+        }
+        window.addEventListener('keydown', (e) => {
+            const c = document.getElementById('cover');
+            if (e.key === 'Escape' && c && !c.classList.contains('hide')) closeCover();
+        });
+
+        window.onload = init;
+
+    </script>
+    <!-- 华仁中学 (Chinese High School) 科学实验室 | 制作：蔡逸众 ecchua79 | 请勿去除水印二次传播 -->
+</body>
+</html>
